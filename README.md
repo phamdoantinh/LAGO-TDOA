@@ -1,75 +1,152 @@
-# G3 family (g3 / sia / sia_cnnae)
+# G3 family: g3 / sia / sia_cnnae
 
-Ba biến thể của block 1 (prior network) dùng chung một pipeline. Block 2-4 (link network, window solver,
-online calibration), dữ liệu, fold, validation view đều giống nhau.
+Định vị UWB TDoA trong nhà trên bộ dữ liệu RACKS (train + validation) và RACKS2 (test).
+Ba biến thể khác nhau ở **block 1 (prior network)**, dùng chung một pipeline; block 2-4, dữ liệu, fold và validation view giống hệt nhau.
+
+## 1. Pipeline
+
+| Block | Việc làm | Có train không |
+|---|---|---|
+| Tiền xử lý | Gói thô → packet (15 anchor chung), TDoA cổ điển, nhãn từ `gt.csv` | không |
+| 1. Prior network | CIR + p_TDoA của các packet → ước lượng mu (hiệu chỉnh p_TDoA) | có (P1: anchor dropout + offset ngẫu nhiên) |
+| 2. Link network | CIR + trạng thái sync + công suất của từng link → bias b và sigma | có |
+| 3. Window solver | Gauss-Newton trên 32 packet gần nhất, vận tốc không đổi, Huber, prior kappa = 0.1 | không |
+| 4. Calibration | Offset từng anchor, online, không cần nhãn, cập nhật mỗi 32 packet | không |
+
+Ground truth chỉ dùng làm nhãn train và để chấm điểm, không bao giờ là đầu vào.
+
+## 2. Ba variant
 
 | variant | mã hóa CIR | encoder layers | temporal | train prior | inference | thư mục ra |
 |---|---|---|---|---|---|---|
-| `g3` | Linear 150→64 | 4 | transformer, cửa sổ 16 | chunk 24 | window 16 | `runs/` |
-| `sia` | Linear 150→64 | 4 | SIA-LSTM | chunk 24 + burn-in (truncated BPTT) | `--infer stream` / `window` | `runs_sia/` |
+| `g3` | Linear 150→64 | 4 | transformer, cửa sổ 16 packet | chunk 24 | cửa sổ 16 | `runs/` |
+| `sia` | Linear 150→64 | 4 | SIA-LSTM (state suy giảm theo khoảng cách thời gian) | chunk 24 + burn-in, truncated BPTT | `--infer stream` (mặc định) hoặc `window` | `runs_sia/` |
 | `sia_cnnae` | CNN autoencoder (pretrain + recon loss) | 1 | SIA-LSTM | như `sia` | như `sia` | `runs_sia_cnnae/` |
 
-## Chạy tất cả một lệnh
+## 3. Cách chạy
 
 ```bash
 pip install -r requirements.txt
-./run_all.sh /path/to/dataset_root --smoke     # kiểm tra pipeline trước (2 fold x 2 epoch, ra thư mục *_smoke)
-./run_all.sh /path/to/dataset_root             # chạy thật: prepare 1 lần, 3 variant, vẽ đồ thị, so sánh
+./run_all.sh <thư mục dữ liệu> --smoke    # kiểm tra pipeline (2 fold x 2 epoch, ra thư mục *_smoke)
+./run_all.sh <thư mục dữ liệu>            # chạy thật: 5 fold x 350 epoch x 3 variant
 ```
 
-`dataset_root` chứa `RACKS/` và `RACKS2/` (mỗi thư mục có `processed_full.csv`, `gt.csv`; `RACKS/` có thêm `AnchorsIIoT-28march23.csv`).
-Fold nào đã xong sẽ được bỏ qua khi chạy lại, nên chạy dở có thể chạy tiếp.
+`<thư mục dữ liệu>` là thư mục chứa `RACKS/` và `RACKS2/` (mỗi thư mục có `processed_full.csv`, `gt.csv`; `RACKS/` có thêm `AnchorsIIoT-28march23.csv`).
+Đường dẫn dữ liệu phải là tham số đầu tiên, các cờ đứng sau. Script không nhận `--raw`; `--raw` chỉ dùng với `python g3.py prepare`.
 
-Tùy chọn: `VARIANTS="g3 sia" ./run_all.sh ...`, `... --epochs 60 --tag short`, `... --folds 0,1`.
+`run_all.sh` chạy lần lượt: prepare một lần (bỏ qua nếu `cache/` đã có) → chạy từng variant → vẽ đồ thị → so sánh. Fold đã xong sẽ được bỏ qua khi chạy lại.
 
-## Từng lệnh
+Tùy chọn: `VARIANTS="g3 sia" ./run_all.sh ...`, `... --epochs 60 --tag short`, `... --folds 0,1`, `FORCE_PREPARE=1 ./run_all.sh ...`.
+
+Từng lệnh riêng:
 
 ```bash
-python g3.py prepare --raw <root>                       # raw -> cache/ (dùng chung cho cả 3 variant)
-python g3.py run --variant sia --infer stream           # g3 | sia | sia_cnnae
-python g3.py plot --variant sia                         # vẽ lại đồ thị từ file JSON của lần chạy
-python g3.py compare                                    # bảng + đồ thị so sánh các variant -> compare/
+python g3.py prepare --raw <thư mục dữ liệu>
+python g3.py run --variant sia --infer stream      # g3 | sia | sia_cnnae
+python g3.py plot --variant sia                    # vẽ lại đồ thị từ JSON
+python g3.py compare                               # so sánh các variant -> compare/
 python g3.py inspect --variant g3 --set RACKS --packet 5918
 ```
 
-## Kết quả lưu lại (mỗi variant)
-
-```
-runs*/results.json            MAE validation (view S, D, O, J) và RACKS2
-runs*/REPORT.md               bảng kết quả
-runs*/P1_f{k}.json            lịch sử từng epoch của prior: train_loss, val_mse (+ train_recon, ae_pretrain_loss)
-runs*/link_f{k}.json          lịch sử từng epoch của link net: train_nll, val_link_mae
-runs*/history_prior.csv, history_link.csv
-runs*/plots/prior_loss_all_folds.png    train loss + validation MSE, 5 fold chồng lên nhau
-runs*/plots/prior_loss_per_fold.png     mỗi fold một ô (SIA: thêm chế độ inference còn lại)
-runs*/plots/ae_loss.png                 (sia_cnnae) loss autoencoder
-runs*/plots/link_loss.png               loss link network
-runs*/plots/validation_mae.png          MAE validation theo fold và view, prior-only so với toàn pipeline
-runs*/plots/racks2_mae.png              MAE RACKS2 theo model và theo nhóm
-runs*/*.pt                    trọng số (prior, link) của từng fold
-compare/compare_loss.png, compare_mae.png, compare.csv, compare.md
-```
-
-## Cấu trúc code
+## 4. Cấu trúc thư mục
 
 ```
 g3.py                  entry point
 run_all.sh             prepare -> run 3 variant -> plot -> compare
+requirements.txt
 g3_pkg/
-  config.py            hằng số, ENC/PRIOR/Q/G3, VARIANTS, apply_variant
+  config.py            hằng số, ENC / PRIOR / Q / G3, VARIANTS, apply_variant
   paths.py             P.out / P.cache, log()
-  cli.py
+  cli.py               prepare | run | inspect | plot | compare
   data/                raw, tdoa, prepare, cache, splits, views
   models/              prior (3 variant), cir_encoder (CNN-AE), sia_lstm, link
   training/            prior_windowed (g3), prior_streaming (sia), train_prior, train_link, pipeline
-  fusion/              solver (gn, block 3), fuser (block 3+4)
+  fusion/              solver (block 3), fuser (block 3 + 4)
   evaluation/          metrics, report, plots, compare
   commands/            run, inspect_packet
+cache/                 sinh ra bởi prepare, dùng chung cho cả 3 variant (kể cả views.npz)
+runs/  runs_sia/  runs_sia_cnnae/    sinh ra bởi run, mỗi variant một thư mục
+compare/               sinh ra bởi compare
+logs/                  log của run_all.sh
 ```
 
-## Khác so với 3 file gốc
+## 5. Kết quả lưu lại (mỗi variant)
 
-- Cache dùng chung `cache/`; các view augmentation lưu ở `cache/views.npz` (trước đây nằm trong từng thư mục `runs*`), tính 1 lần cho cả 3 variant.
+```
+runs*/results.json                  MAE validation (view S, D, O, J) và RACKS2
+runs*/REPORT.md                     bảng kết quả
+runs*/P1_f{k}.json                  lịch sử từng epoch của prior: train_loss, val_mse (+ train_recon, ae_pretrain_loss)
+runs*/link_f{k}.json                lịch sử từng epoch của link net: train_nll, val_link_mae
+runs*/history_prior.csv, history_link.csv
+runs*/*.pt                          trọng số (prior, link) của từng fold
+runs*/plots/prior_loss_all_folds.png    train loss + validation MSE, các fold chồng lên nhau
+runs*/plots/prior_loss_per_fold.png     mỗi fold một ô
+runs*/plots/ae_loss.png                 loss autoencoder (chỉ sia_cnnae)
+runs*/plots/link_loss.png               loss link network
+runs*/plots/validation_mae.png          MAE validation theo fold và view, prior-only so với toàn pipeline
+runs*/plots/racks2_mae.png              MAE RACKS2 theo model và theo nhóm
+compare/compare_loss.png, compare_mae.png, compare.csv, compare.md
+```
+
+## 6. Kết quả
+
+### 6.1 Dữ liệu (từ bước prepare)
+
+| | RACKS | RACKS2 |
+|---|---|---|
+| Số packet giữ lại (có ground truth trong 50 ms) | 13 076 | 6 888 |
+| Số anchor trung bình mỗi packet | 6.21 | 4.92 |
+| Master anchor | 0x9CD3 | 0x1578 |
+| MAE của TDoA cổ điển (3D) | 1.416 m | 1.660 m |
+
+Tập anchor chung: 15 anchor. RACKS có thêm 2 anchor phụ, RACKS2 có thêm 6.
+
+### 6.2 Lần chạy `--smoke` (2 fold x 2 epoch), chỉ để kiểm tra pipeline
+
+MAE 3D, đơn vị m. J là trung bình của ba góc nhìn S, D, O trên validation RACKS.
+
+| variant | J | S | D | O | RACKS2 (trung bình các model ± std) | RACKS2 (gộp model) |
+|---|---|---|---|---|---|---|
+| g3 | 1.163 | 0.915 | 1.241 | 1.332 | 1.303 ± 0.024 | 1.299 |
+| sia | 1.159 | 0.928 | 1.245 | 1.304 | 1.167 ± 0.030 | 1.165 |
+| sia_cnnae | 1.238 | 1.020 | 1.309 | 1.384 | 1.237 ± 0.079 | 1.236 |
+
+**Không dùng bảng này để so sánh các variant.** Mỗi mô hình mới train 2 epoch (loss còn đang giảm mạnh), chỉ chạy 2 fold, nên chênh lệch giữa ba dòng chỉ là nhiễu của lần train quá ngắn. Điều bảng này xác nhận được: cả ba variant chạy hết pipeline (prepare, train, validation, RACKS2, vẽ đồ thị, so sánh) và hội tụ theo đúng hướng (loss giảm giữa epoch 0 và 1). Ở variant `sia`, hai chế độ inference `stream` và `window` cho validation MSE gần như trùng nhau sau 2 epoch.
+
+Thời gian tham khảo từ log smoke (GPU, rất sơ bộ): khoảng 2 giây mỗi epoch ở `sia` và `sia_cnnae`, dưới 1 giây mỗi epoch ở `g3`. Bước tạo views (210 698 lần giải TDoA) mất khoảng 47 giây và chỉ chạy một lần.
+
+### 6.3 Kết quả đầy đủ (5 fold x 350 epoch)
+
+Chạy ngày 15/11/2026, GPU, 1 lần chạy mỗi variant. MAE 3D, đơn vị m. "std" là độ lệch chuẩn giữa 5 model (mỗi model train trên một fold), không phải giữa các seed.
+
+| variant | J validation | S | D | O | RACKS2 (TB ± std 5 model) | RACKS2 (gộp 5 model) | thời gian |
+|---|---|---|---|---|---|---|---|
+| g3 | 0.2445 | 0.1945 | 0.2399 | 0.2992 | 0.2939 ± 0.0075 | 0.2894 | 0.17 h |
+| sia (stream) | **0.2430** | 0.1938 | 0.2389 | 0.2962 | **0.2769 ± 0.0135** | **0.2702** | 0.85 h |
+| sia_cnnae (stream) | 0.2454 | 0.1959 | 0.2444 | 0.2961 | 0.2978 ± 0.0250 | 0.2897 | 0.93 h |
+
+Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `g3`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `g3` trong package này cho 0.294 ± 0.008 và 0.2445, tức tái lập được trong phạm vi sai số.
+
+Validation MSE tốt nhất của prior (đơn vị m², chọn theo epoch tốt nhất):
+
+| variant | fold 0 | fold 1 | fold 2 | fold 3 | fold 4 |
+|---|---|---|---|---|---|
+| g3 | 0.0683 | 0.0144 | 0.0349 | 0.0430 | 0.0561 |
+| sia | 0.0584 | 0.0158 | 0.0276 | 0.0715 | 0.0527 |
+| sia_cnnae | 0.0673 | 0.0209 | 0.0386 | 0.0750 | 0.0589 |
+
+Link network giống nhau ở cả ba variant: MAE link trên validation giảm từ 0.095–0.120 m xuống 0.078–0.098 m.
+
+**Nhận xét**
+- Trên validation RACKS, ba variant gần như bằng nhau (J chênh nhau 0.0024 m), nên chưa thể nói variant nào tốt hơn.
+- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.294 của `g3`, chênh 0.017 m). Mức chênh này chỉ cỡ 1–2 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
+- `sia_cnnae` không cải thiện so với `sia` và có std lớn nhất trên RACKS2 (0.025).
+- Chi phí: `sia` và `sia_cnnae` train lâu hơn `g3` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
+- Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
+
+## 7. Khác so với 3 file gốc
+
+- Cache dùng chung `cache/`; các view augmentation lưu ở `cache/views.npz`, tính một lần cho cả ba variant.
 - `--smoke` ghi ra thư mục `*_smoke` để không bị coi là "fold đã xong" khi chạy thật.
 - Thêm `--epochs`, `--folds`, `--tag`.
 - Link network ghi thêm loss và validation MAE mỗi epoch (chỉ để vẽ đồ thị, không đổi huấn luyện).
