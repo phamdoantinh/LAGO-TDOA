@@ -1,0 +1,105 @@
+16:09:02 variant g3 (transformer + linear) | device cuda | RACKS 13076 | RACKS2 6888 | epochs 2 | folds [0, 1] | G3 {'K': 32, 'kappa': 0.1} | out /home/mpeclab/Downloads/g3/runs_smoke
+16:09:03 views: solving 210698 GT-free TDoA fixes
+16:09:50 views: anchors/packet original 6.21, dropout 4.51
+16:09:52 prior fold 0 epoch 0 train 2.9832 val 2.4735 best 2.4735@0
+16:09:52 prior fold 0 epoch 1 train 2.2421 val 2.1096 best 2.1096@1
+16:09:52 prior fold 0: best epoch 1, val MSE 2.1096, 0.0 min
+16:09:53 prior fold 1 epoch 0 train 3.6174 val 3.1117 best 3.1117@0
+16:09:53 prior fold 1 epoch 1 train 2.8637 val 0.5804 best 0.5804@1
+16:09:53 prior fold 1: best epoch 1, val MSE 0.5804, 0.0 min
+16:09:54 link fold 0: 58324 links, validation link MAE 0.1147 -> 0.1162 m, 1 s
+16:09:54 link fold 1: 57048 links, validation link MAE 0.0959 -> 0.0978 m, 0 s
+16:09:59 validation G3: J 1.1625 | S 0.9154 D 1.2405 O 1.3315
+16:10:03 RACKS2 G3: MAE 1.3027 ± 0.0239, ensemble 1.2987
+16:10:04 plots: 5 files -> /home/mpeclab/Downloads/g3/runs_smoke/plots
+16:10:04 done in 0.02 h -> /home/mpeclab/Downloads/g3/runs_smoke/REPORT.md
+16:11:45 variant g3 (transformer + linear) | device cuda | RACKS 13076 | RACKS2 6888 | epochs 350 | folds [0, 1, 2, 3, 4] | G3 {'K': 32, 'kappa': 0.1} | out /home/mpeclab/Downloads/g3/runs
+16:11:46 prior fold 0 epoch 0 train 3.2949 val 3.1171 best 3.1171@0
+16:11:54 prior fold 0 epoch 25 train 0.6622 val 0.4967 best 0.4909@24
+16:12:03 prior fold 0 epoch 50 train 0.2493 val 0.1697 best 0.1338@48
+16:12:11 prior fold 0 epoch 75 train 0.1183 val 0.1210 best 0.0917@73
+16:12:20 prior fold 0 epoch 100 train 0.1278 val 0.1693 best 0.0909@79
+16:12:28 prior fold 0 epoch 125 train 0.0738 val 0.1125 best 0.0839@122
+16:12:36 prior fold 0 epoch 150 train 0.0526 val 0.0904 best 0.0734@149
+16:12:45 prior fold 0 epoch 175 train 0.0635 val 0.1011 best 0.0734@149
+16:12:53 prior fold 0 epoch 200 train 0.0445 val 0.1091 best 0.0734@149
+16:13:01 prior fold 0 epoch 225 train 0.0377 val 0.1065 best 0.0683@206
+16:13:10 prior fold 0 epoch 250 train 0.0346 val 0.0717 best 0.0683@206
+16:13:18 prior fold 0 epoch 275 train 0.0275 val 0.0839 best 0.0683@206
+16:13:26 prior fold 0 epoch 300 train 0.0275 val 0.0752 best 0.0683@206
+16:13:34 prior fold 0 epoch 325 train 0.0231 val 0.0802 best 0.0683@206
+16:13:42 prior fold 0 epoch 349 train 0.0215 val 0.0707 best 0.0683@206
+16:13:42 prior fold 0: best epoch 206, val MSE 0.0683, 2.0 min
+16:13:43 prior fold 1 epoch 0 train 3.9968 val 0.6409 best 0.6409@0
+16:13:51 prior fold 1 epoch 25 train 0.6317 val 0.1983 best 0.1462@23
+16:14:00 prior fold 1 epoch 50 train 0.2252 val 0.1327 best 0.0420@41
+16:14:08 prior fold 1 epoch 75 train 0.1739 val 0.1610 best 0.0350@66
+16:14:16 prior fold 1 epoch 100 train 0.1024 val 0.0256 best 0.0234@96
+16:14:25 prior fold 1 epoch 125 train 0.0946 val 0.0490 best 0.0234@96
+16:14:33 prior fold 1 epoch 150 train 0.0785 val 0.0272 best 0.0203@140
+16:14:41 prior fold 1 epoch 175 train 0.0488 val 0.0271 best 0.0179@151
+16:14:50 prior fold 1 epoch 200 train 0.0563 val 0.0206 best 0.0179@151
+16:14:58 prior fold 1 epoch 225 train 0.0407 val 0.0231 best 0.0165@207
+16:15:06 prior fold 1 epoch 250 train 0.0332 val 0.0234 best 0.0155@239
+16:15:15 prior fold 1 epoch 275 train 0.0286 val 0.0200 best 0.0144@257
+16:15:23 prior fold 1 epoch 300 train 0.0301 val 0.0186 best 0.0144@257
+16:15:31 prior fold 1 epoch 325 train 0.0223 val 0.0203 best 0.0144@257
+16:15:39 prior fold 1 epoch 349 train 0.0204 val 0.0181 best 0.0144@257
+16:15:39 prior fold 1: best epoch 257, val MSE 0.0144, 1.9 min
+16:15:39 prior fold 2 epoch 0 train 3.7964 val 2.0373 best 2.0373@0
+16:15:48 prior fold 2 epoch 25 train 0.5799 val 0.3618 best 0.3618@25
+16:15:56 prior fold 2 epoch 50 train 0.3787 val 0.3061 best 0.1514@47
+16:16:04 prior fold 2 epoch 75 train 0.1477 val 0.0833 best 0.0833@75
+16:16:12 prior fold 2 epoch 100 train 0.1297 val 0.1052 best 0.0597@88
+16:16:20 prior fold 2 epoch 125 train 0.0909 val 0.0992 best 0.0542@123
+16:16:28 prior fold 2 epoch 150 train 0.0853 val 0.0755 best 0.0513@135
+16:16:37 prior fold 2 epoch 175 train 0.0510 val 0.0499 best 0.0451@173
+16:16:45 prior fold 2 epoch 200 train 0.0468 val 0.0595 best 0.0450@181
+16:16:53 prior fold 2 epoch 225 train 0.0341 val 0.0510 best 0.0358@217
+16:17:01 prior fold 2 epoch 250 train 0.0407 val 0.0431 best 0.0358@217
+16:17:09 prior fold 2 epoch 275 train 0.0305 val 0.0555 best 0.0358@217
+16:17:18 prior fold 2 epoch 300 train 0.0312 val 0.0432 best 0.0358@217
+16:17:26 prior fold 2 epoch 325 train 0.0236 val 0.0476 best 0.0349@308
+16:17:34 prior fold 2 epoch 349 train 0.0207 val 0.0468 best 0.0349@308
+16:17:34 prior fold 2: best epoch 308, val MSE 0.0349, 1.9 min
+16:17:34 prior fold 3 epoch 0 train 3.0863 val 3.2348 best 3.2348@0
+16:17:42 prior fold 3 epoch 25 train 0.6082 val 0.5196 best 0.4302@23
+16:17:50 prior fold 3 epoch 50 train 0.2362 val 0.3043 best 0.1813@47
+16:17:59 prior fold 3 epoch 75 train 0.1707 val 0.1243 best 0.1100@63
+16:18:07 prior fold 3 epoch 100 train 0.1514 val 0.1044 best 0.1013@90
+16:18:15 prior fold 3 epoch 125 train 0.0845 val 0.0805 best 0.0805@125
+16:18:23 prior fold 3 epoch 150 train 0.0734 val 0.0708 best 0.0672@149
+16:18:31 prior fold 3 epoch 175 train 0.0585 val 0.0683 best 0.0590@172
+16:18:40 prior fold 3 epoch 200 train 0.0539 val 0.0595 best 0.0560@194
+16:18:48 prior fold 3 epoch 225 train 0.0443 val 0.0612 best 0.0526@208
+16:18:56 prior fold 3 epoch 250 train 0.0401 val 0.0645 best 0.0526@208
+16:19:04 prior fold 3 epoch 275 train 0.0324 val 0.0501 best 0.0486@263
+16:19:12 prior fold 3 epoch 300 train 0.0279 val 0.0480 best 0.0448@289
+16:19:21 prior fold 3 epoch 325 train 0.0227 val 0.0437 best 0.0430@317
+16:19:28 prior fold 3 epoch 349 train 0.0229 val 0.0461 best 0.0430@317
+16:19:28 prior fold 3: best epoch 317, val MSE 0.0430, 1.9 min
+16:19:29 prior fold 4 epoch 0 train 3.7907 val 2.3172 best 2.3172@0
+16:19:37 prior fold 4 epoch 25 train 0.6536 val 0.5032 best 0.5032@25
+16:19:45 prior fold 4 epoch 50 train 0.1856 val 0.2512 best 0.2217@46
+16:19:53 prior fold 4 epoch 75 train 0.2438 val 0.1810 best 0.1392@73
+16:20:02 prior fold 4 epoch 100 train 0.1338 val 0.1164 best 0.0984@93
+16:20:10 prior fold 4 epoch 125 train 0.0746 val 0.0943 best 0.0872@104
+16:20:18 prior fold 4 epoch 150 train 0.0820 val 0.0837 best 0.0770@149
+16:20:26 prior fold 4 epoch 175 train 0.0699 val 0.1337 best 0.0595@172
+16:20:34 prior fold 4 epoch 200 train 0.0467 val 0.0729 best 0.0595@172
+16:20:42 prior fold 4 epoch 225 train 0.0406 val 0.0795 best 0.0595@172
+16:20:51 prior fold 4 epoch 250 train 0.0284 val 0.0751 best 0.0561@242
+16:20:59 prior fold 4 epoch 275 train 0.0269 val 0.0740 best 0.0561@242
+16:21:07 prior fold 4 epoch 300 train 0.0258 val 0.0704 best 0.0561@242
+16:21:15 prior fold 4 epoch 325 train 0.0229 val 0.0617 best 0.0561@242
+16:21:23 prior fold 4 epoch 349 train 0.0196 val 0.0643 best 0.0561@242
+16:21:23 prior fold 4: best epoch 242, val MSE 0.0561, 1.9 min
+16:21:27 link fold 0: 58324 links, validation link MAE 0.1147 -> 0.0980 m, 4 s
+16:21:31 link fold 1: 57048 links, validation link MAE 0.0959 -> 0.0815 m, 4 s
+16:21:36 link fold 2: 57088 links, validation link MAE 0.0952 -> 0.0780 m, 5 s
+16:21:40 link fold 3: 58688 links, validation link MAE 0.1162 -> 0.0980 m, 4 s
+16:21:45 link fold 4: 57340 links, validation link MAE 0.1200 -> 0.0980 m, 4 s
+16:21:56 validation G3: J 0.2445 | S 0.1945 D 0.2399 O 0.2992
+16:22:07 RACKS2 G3: MAE 0.2939 ± 0.0075, ensemble 0.2894
+16:22:08 plots: 5 files -> /home/mpeclab/Downloads/g3/runs/plots
+16:22:08 done in 0.17 h -> /home/mpeclab/Downloads/g3/runs/REPORT.md

@@ -1,0 +1,110 @@
+16:10:06 variant sia (sia + linear) | device cuda | RACKS 13076 | RACKS2 6888 | epochs 2 | folds [0, 1] | G3 {'K': 32, 'kappa': 0.1} | out /home/mpeclab/Downloads/g3/runs_sia_smoke
+16:10:06 prior fold 0: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:10:09 prior fold 0 epoch 0 train 3.0228 val[stream] 2.9449 val[window] 2.9450 best 2.9449@0
+16:10:11 prior fold 0 epoch 1 train 2.7331 val[stream] 2.6017 val[window] 2.6018 best 2.6017@1
+16:10:11 prior fold 0: best epoch 1, val MSE 2.6017, 0.1 min
+16:10:11 prior fold 1: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:10:13 prior fold 1 epoch 0 train 3.8317 val[stream] 0.7267 val[window] 0.7267 best 0.7267@0
+16:10:15 prior fold 1 epoch 1 train 3.3626 val[stream] 0.5958 val[window] 0.5958 best 0.5958@1
+16:10:16 prior fold 1: best epoch 1, val MSE 0.5958, 0.1 min
+16:10:16 link fold 0: 58324 links, validation link MAE 0.1147 -> 0.1162 m, 0 s
+16:10:17 link fold 1: 57048 links, validation link MAE 0.0959 -> 0.0978 m, 0 s
+16:10:22 validation G3: J 1.1592 | S 0.9283 D 1.2451 O 1.3042
+16:10:26 RACKS2 G3: MAE 1.1668 ± 0.0299, ensemble 1.1645
+16:10:26 plots: 5 files -> /home/mpeclab/Downloads/g3/runs_sia_smoke/plots
+16:10:26 done in 0.01 h -> /home/mpeclab/Downloads/g3/runs_sia_smoke/REPORT.md
+16:22:11 variant sia (sia + linear) | device cuda | RACKS 13076 | RACKS2 6888 | epochs 350 | folds [0, 1, 2, 3, 4] | G3 {'K': 32, 'kappa': 0.1} | out /home/mpeclab/Downloads/g3/runs_sia
+16:22:11 prior fold 0: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:22:13 prior fold 0 epoch 0 train 3.1606 val[stream] 3.1233 val[window] 3.1233 best 3.1233@0
+16:22:56 prior fold 0 epoch 25 train 0.5608 val[stream] 0.4588 val[window] 0.4253 best 0.4019@22
+16:23:39 prior fold 0 epoch 50 train 0.1974 val[stream] 0.2809 val[window] 0.3468 best 0.1383@49
+16:24:22 prior fold 0 epoch 75 train 0.1326 val[stream] 0.1139 val[window] 0.1556 best 0.0863@66
+16:25:05 prior fold 0 epoch 100 train 0.0956 val[stream] 0.0801 val[window] 0.0936 best 0.0801@100
+16:25:48 prior fold 0 epoch 125 train 0.0575 val[stream] 0.0839 val[window] 0.1003 best 0.0726@106
+16:26:31 prior fold 0 epoch 150 train 0.0520 val[stream] 0.1319 val[window] 0.1305 best 0.0584@138
+16:27:14 prior fold 0 epoch 175 train 0.0473 val[stream] 0.0614 val[window] 0.0737 best 0.0584@138
+16:27:57 prior fold 0 epoch 200 train 0.0482 val[stream] 0.1303 val[window] 0.1298 best 0.0584@138
+16:28:41 prior fold 0 epoch 225 train 0.0289 val[stream] 0.0805 val[window] 0.0864 best 0.0584@138
+16:29:24 prior fold 0 epoch 250 train 0.0303 val[stream] 0.1452 val[window] 0.1326 best 0.0584@138
+16:30:07 prior fold 0 epoch 275 train 0.0271 val[stream] 0.1342 val[window] 0.1344 best 0.0584@138
+16:30:50 prior fold 0 epoch 300 train 0.0226 val[stream] 0.0904 val[window] 0.0899 best 0.0584@138
+16:31:34 prior fold 0 epoch 325 train 0.0188 val[stream] 0.1072 val[window] 0.1002 best 0.0584@138
+16:32:15 prior fold 0 epoch 349 train 0.0176 val[stream] 0.1019 val[window] 0.0978 best 0.0584@138
+16:32:16 prior fold 0: best epoch 138, val MSE 0.0584, 10.1 min
+16:32:16 prior fold 1: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:32:18 prior fold 1 epoch 0 train 4.0039 val[stream] 0.6397 val[window] 0.6397 best 0.6397@0
+16:33:02 prior fold 1 epoch 25 train 0.5995 val[stream] 0.2479 val[window] 0.2162 best 0.1306@20
+16:33:47 prior fold 1 epoch 50 train 0.1934 val[stream] 0.0890 val[window] 0.0995 best 0.0452@48
+16:34:32 prior fold 1 epoch 75 train 0.1851 val[stream] 0.0301 val[window] 0.0355 best 0.0300@74
+16:35:17 prior fold 1 epoch 100 train 0.0878 val[stream] 0.0633 val[window] 0.0704 best 0.0179@80
+16:36:02 prior fold 1 epoch 125 train 0.0746 val[stream] 0.0503 val[window] 0.0602 best 0.0179@80
+16:36:47 prior fold 1 epoch 150 train 0.0724 val[stream] 0.0537 val[window] 0.0549 best 0.0179@80
+16:37:32 prior fold 1 epoch 175 train 0.0505 val[stream] 0.0391 val[window] 0.0380 best 0.0179@80
+16:38:17 prior fold 1 epoch 200 train 0.0501 val[stream] 0.0245 val[window] 0.0256 best 0.0160@194
+16:39:01 prior fold 1 epoch 225 train 0.0433 val[stream] 0.0305 val[window] 0.0371 best 0.0158@207
+16:39:45 prior fold 1 epoch 250 train 0.0315 val[stream] 0.0226 val[window] 0.0247 best 0.0158@207
+16:40:30 prior fold 1 epoch 275 train 0.0273 val[stream] 0.0219 val[window] 0.0206 best 0.0158@207
+16:41:14 prior fold 1 epoch 300 train 0.0225 val[stream] 0.0204 val[window] 0.0233 best 0.0158@207
+16:41:59 prior fold 1 epoch 325 train 0.0183 val[stream] 0.0192 val[window] 0.0214 best 0.0158@207
+16:42:42 prior fold 1 epoch 349 train 0.0169 val[stream] 0.0179 val[window] 0.0197 best 0.0158@207
+16:42:43 prior fold 1: best epoch 207, val MSE 0.0158, 10.5 min
+16:42:43 prior fold 2: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:42:45 prior fold 2 epoch 0 train 3.6410 val[stream] 2.0525 val[window] 2.0525 best 2.0525@0
+16:43:29 prior fold 2 epoch 25 train 0.5552 val[stream] 0.4226 val[window] 0.4139 best 0.3215@22
+16:44:12 prior fold 2 epoch 50 train 0.2398 val[stream] 0.0552 val[window] 0.0602 best 0.0552@50
+16:44:57 prior fold 2 epoch 75 train 0.1266 val[stream] 0.0939 val[window] 0.0956 best 0.0479@65
+16:45:41 prior fold 2 epoch 100 train 0.1153 val[stream] 0.0900 val[window] 0.1048 best 0.0401@93
+16:46:25 prior fold 2 epoch 125 train 0.0705 val[stream] 0.0571 val[window] 0.0716 best 0.0345@104
+16:47:08 prior fold 2 epoch 150 train 0.0661 val[stream] 0.0481 val[window] 0.0589 best 0.0318@144
+16:47:52 prior fold 2 epoch 175 train 0.0725 val[stream] 0.0447 val[window] 0.0506 best 0.0305@156
+16:48:36 prior fold 2 epoch 200 train 0.0785 val[stream] 0.0324 val[window] 0.0410 best 0.0276@196
+16:49:20 prior fold 2 epoch 225 train 0.0391 val[stream] 0.0538 val[window] 0.0694 best 0.0276@196
+16:50:04 prior fold 2 epoch 250 train 0.0301 val[stream] 0.0468 val[window] 0.0541 best 0.0276@196
+16:50:47 prior fold 2 epoch 275 train 0.0310 val[stream] 0.0441 val[window] 0.0482 best 0.0276@196
+16:51:31 prior fold 2 epoch 300 train 0.0310 val[stream] 0.0507 val[window] 0.0517 best 0.0276@196
+16:52:14 prior fold 2 epoch 325 train 0.0220 val[stream] 0.0415 val[window] 0.0434 best 0.0276@196
+16:52:56 prior fold 2 epoch 349 train 0.0228 val[stream] 0.0472 val[window] 0.0475 best 0.0276@196
+16:52:57 prior fold 2: best epoch 196, val MSE 0.0276, 10.2 min
+16:52:57 prior fold 3: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+16:52:58 prior fold 3 epoch 0 train 3.0120 val[stream] 3.2507 val[window] 3.2507 best 3.2507@0
+16:53:40 prior fold 3 epoch 25 train 0.6638 val[stream] 0.3617 val[window] 0.3583 best 0.3617@25
+16:54:21 prior fold 3 epoch 50 train 0.1918 val[stream] 0.2141 val[window] 0.2369 best 0.1351@44
+16:55:02 prior fold 3 epoch 75 train 0.1142 val[stream] 0.1098 val[window] 0.1335 best 0.0932@62
+16:55:43 prior fold 3 epoch 100 train 0.0859 val[stream] 0.1137 val[window] 0.0741 best 0.0832@92
+16:56:24 prior fold 3 epoch 125 train 0.0576 val[stream] 0.1411 val[window] 0.1176 best 0.0832@92
+16:57:05 prior fold 3 epoch 150 train 0.0453 val[stream] 0.0925 val[window] 0.0664 best 0.0832@92
+16:57:46 prior fold 3 epoch 175 train 0.0613 val[stream] 0.1259 val[window] 0.0900 best 0.0715@168
+16:58:27 prior fold 3 epoch 200 train 0.0452 val[stream] 0.0942 val[window] 0.0632 best 0.0715@168
+16:59:09 prior fold 3 epoch 225 train 0.0300 val[stream] 0.1337 val[window] 0.0699 best 0.0715@168
+16:59:50 prior fold 3 epoch 250 train 0.0291 val[stream] 0.1093 val[window] 0.0598 best 0.0715@168
+17:00:31 prior fold 3 epoch 275 train 0.0285 val[stream] 0.0774 val[window] 0.0485 best 0.0715@168
+17:01:12 prior fold 3 epoch 300 train 0.0222 val[stream] 0.0829 val[window] 0.0489 best 0.0715@168
+17:01:53 prior fold 3 epoch 325 train 0.0177 val[stream] 0.1091 val[window] 0.0546 best 0.0715@168
+17:02:33 prior fold 3 epoch 349 train 0.0163 val[stream] 0.1004 val[window] 0.0526 best 0.0715@168
+17:02:33 prior fold 3: best epoch 168, val MSE 0.0715, 9.6 min
+17:02:33 prior fold 4: median packet gap 107.3 ms -> tau_h init 1.72 s, tau_c init 10.73 s
+17:02:35 prior fold 4 epoch 0 train 3.3118 val[stream] 2.3435 val[window] 2.3435 best 2.3435@0
+17:03:17 prior fold 4 epoch 25 train 0.6043 val[stream] 0.4058 val[window] 0.4099 best 0.3337@24
+17:03:58 prior fold 4 epoch 50 train 0.1573 val[stream] 0.1698 val[window] 0.1845 best 0.1317@49
+17:04:40 prior fold 4 epoch 75 train 0.1058 val[stream] 0.1550 val[window] 0.1857 best 0.0956@66
+17:05:22 prior fold 4 epoch 100 train 0.0730 val[stream] 0.1019 val[window] 0.1513 best 0.0917@84
+17:06:04 prior fold 4 epoch 125 train 0.0832 val[stream] 0.0994 val[window] 0.1225 best 0.0756@113
+17:06:46 prior fold 4 epoch 150 train 0.0534 val[stream] 0.1001 val[window] 0.1107 best 0.0719@143
+17:07:28 prior fold 4 epoch 175 train 0.0372 val[stream] 0.0874 val[window] 0.1125 best 0.0642@171
+17:08:09 prior fold 4 epoch 200 train 0.0360 val[stream] 0.0762 val[window] 0.0962 best 0.0642@171
+17:08:51 prior fold 4 epoch 225 train 0.0353 val[stream] 0.0744 val[window] 0.0861 best 0.0642@171
+17:09:32 prior fold 4 epoch 250 train 0.0312 val[stream] 0.0788 val[window] 0.1080 best 0.0567@245
+17:10:14 prior fold 4 epoch 275 train 0.0248 val[stream] 0.0821 val[window] 0.0906 best 0.0567@245
+17:10:57 prior fold 4 epoch 300 train 0.0206 val[stream] 0.0709 val[window] 0.0958 best 0.0562@299
+17:11:39 prior fold 4 epoch 325 train 0.0182 val[stream] 0.0675 val[window] 0.0830 best 0.0527@307
+17:12:20 prior fold 4 epoch 349 train 0.0168 val[stream] 0.0623 val[window] 0.0745 best 0.0527@307
+17:12:20 prior fold 4: best epoch 307, val MSE 0.0527, 9.8 min
+17:12:25 link fold 0: 58324 links, validation link MAE 0.1147 -> 0.0980 m, 4 s
+17:12:29 link fold 1: 57048 links, validation link MAE 0.0959 -> 0.0815 m, 4 s
+17:12:33 link fold 2: 57088 links, validation link MAE 0.0952 -> 0.0782 m, 4 s
+17:12:38 link fold 3: 58688 links, validation link MAE 0.1162 -> 0.0979 m, 4 s
+17:12:41 link fold 4: 57340 links, validation link MAE 0.1200 -> 0.0977 m, 4 s
+17:12:53 validation G3: J 0.2430 | S 0.1938 D 0.2389 O 0.2962
+17:13:03 RACKS2 G3: MAE 0.2769 ± 0.0135, ensemble 0.2702
+17:13:04 plots: 5 files -> /home/mpeclab/Downloads/g3/runs_sia/plots
+17:13:04 done in 0.85 h -> /home/mpeclab/Downloads/g3/runs_sia/REPORT.md
