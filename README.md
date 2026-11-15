@@ -197,10 +197,3 @@ Thiết lập huấn luyện của paper: encoder 4 layer (mục VI; mục IV.E 
 - Cách chọn packet khác: TDoA gốc trên tập test là 1.660 m ở đây so với 1.48 m ở paper (6 888 so với 7 123 vị trí). Nguyên nhân chưa được kiểm tra.
 - Cách tách dữ liệu khác: paper train trên các quỹ đạo training và đánh giá trên một quỹ đạo riêng (cùng tập evaluation); package này train 5 model theo 5 fold thời gian của RACKS rồi test trên RACKS2. Phần zone chưa thấy của paper chưa được chạy ở đây.
 
-## 7. Khác so với 3 file gốc
-
-- Cache dùng chung `cache/`; các view augmentation lưu ở `cache/views.npz`, tính một lần cho cả ba variant.
-- `--smoke` ghi ra thư mục `*_smoke` để không bị coi là "fold đã xong" khi chạy thật.
-- Thêm `--epochs`, `--folds`, `--tag`.
-- Link network ghi thêm loss và validation MAE mỗi epoch (chỉ để vẽ đồ thị, không đổi huấn luyện).
-- Thứ tự khởi tạo module và thứ tự lấy số ngẫu nhiên giữ nguyên như file gốc.
