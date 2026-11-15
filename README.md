@@ -144,3 +144,63 @@ Link network giống nhau ở cả ba variant: MAE link trên validation giảm 
 - Chi phí: `sia` và `sia_cnnae` train lâu hơn `g3` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
 - Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
 
+### 6.4 Tham chiếu từ paper
+
+Coppens, Shahid, De Poorter, "UWB TDoA Error Correction Using Transformers: Patching and Positional Encoding Strategies", IEEE Trans. Wireless Commun., vol. 25, 2026 (DOI 10.1109/TWC.2025.3628168). Paper dùng cùng môi trường IIoT lab (15 anchor) và sửa trực tiếp vị trí TDoA từ CIR, mỗi packet một lần, không dùng lịch sử.
+
+**Dữ liệu của paper (Bảng II)**
+
+| | số anchor | số vị trí | MAE TDoA chưa sửa |
+|---|---|---|---|
+| Training | 15 | 15 505 | 1.41 m |
+| Evaluation | 15 | 7 123 | 1.48 m |
+
+Dữ liệu của mình: RACKS 13 076 packet (TDoA 1.416 m), RACKS2 6 888 packet (TDoA 1.660 m).
+
+**Kết quả trên tập evaluation (Bảng V và phần VI), đơn vị m, sai số 3D**
+
+| cấu hình | MAE | CEP50 | CEP75 | CEP90 | CEP95 | CEP99 |
+|---|---|---|---|---|---|---|
+| TDoA chưa sửa | 1.48 | 0.59 | 1.72 | 4.43 | 5.37 | 9.22 |
+| Cấu hình 1: multi-CIR, fixed, d_model 8, L_patch 75 | | 0.23 | 0.66 | 1.36 | 2.03 | 3.68 |
+| Cấu hình 7: multi-CIR, fixed, d_model 16, L_patch 6 | | 0.22 | 0.53 | 1.04 | 1.47 | 2.73 |
+| Cấu hình 8: per-CIR, time-based, d_model 64, L_patch 150, spatial | | 0.20 | 0.51 | 1.01 | 1.42 | 2.60 |
+| **Cấu hình 9: per-CIR, fixed, d_model 64, L_patch 150, spatial** | **0.39** | 0.19 | 0.52 | 1.07 | 1.34 | 2.35 |
+
+Bảng V chỉ cho CEP; MAE được nêu trong chữ: cấu hình tốt nhất 0.39 m (giảm 73.6% so với TDoA), multi-CIR fixed tốt nhất 0.42 m, multi-CIR time-based tốt nhất 0.53 m, per-CIR time-based spatial có MAE thấp nhất 0.41 m. Paper quét 252 cấu hình; paper không nói rõ cấu hình tốt nhất được chọn trên tập nào.
+
+Thiết lập huấn luyện của paper: encoder 4 layer (mục VI; mục IV.E lại viết 6), 8 head, FFN 256, dropout 0.15, Adam, batch 64, MSE, warm-up 5% rồi giảm tuyến tính từ 0.001, tối đa 350 epoch, early stopping theo validation loss. Cấu hình 9 chạy 12.72 ms mỗi lần suy luận, 1.1 MB, trên GTX 1080 Ti.
+
+**So sánh với các phương pháp khác trên tập con (Bảng VII)**: tập con bỏ vùng x khoảng −21 đến −15 m như trong [9], nên TDoA chỉ còn MAE 0.45 m.
+
+| phương pháp | MAE | CEP75 | CEP90 | CEP95 |
+|---|---|---|---|---|
+| TDoA truyền thống | 0.45 | 0.46 | 1.04 | 1.47 |
+| Sửa DDoA bằng CNN [12] | 0.47 | 0.56 | | 1.22 |
+| DEC + k-means [9] | 0.33 | 0.34 | 0.55 | 0.74 |
+| Paper, per-CIR fixed | 0.19 | 0.20 | 0.33 | 0.55 |
+
+**Zone chưa thấy khi train (Hình 13, sai số trung vị)**: Zone 1 (thoáng) 0.196 → 0.145 m; Zone 2 (đầu dãy kệ) 0.567 → 0.290 m; Zone 3 (cuối dãy kệ, NLOS nặng) 2.301 → 1.317 m (TDoA → sau khi sửa).
+
+**Đặt cạnh kết quả của package này (RACKS2, MAE 3D)**
+
+| | MAE | giảm so với TDoA |
+|---|---|---|
+| TDoA trên RACKS2 của mình | 1.660 | |
+| g3 | 0.294 | 82.3% |
+| sia | 0.277 | 83.3% |
+| sia_cnnae | 0.298 | 82.1% |
+| Paper, cấu hình 9 (TDoA 1.48) | 0.39 | 73.6% |
+
+Đây không phải so sánh cùng điều kiện, chỉ nên coi là mốc tham khảo:
+- Package này dùng thêm ngữ cảnh thời gian (prior nhìn 16 packet hoặc cả luồng, solver cửa sổ 32 packet) và tự hiệu chuẩn offset; paper sửa từng packet riêng lẻ.
+- Cách chọn packet khác: TDoA gốc trên tập test là 1.660 m ở đây so với 1.48 m ở paper (6 888 so với 7 123 vị trí). Nguyên nhân chưa được kiểm tra.
+- Cách tách dữ liệu khác: paper train trên các quỹ đạo training và đánh giá trên một quỹ đạo riêng (cùng tập evaluation); package này train 5 model theo 5 fold thời gian của RACKS rồi test trên RACKS2. Phần zone chưa thấy của paper chưa được chạy ở đây.
+
+## 7. Khác so với 3 file gốc
+
+- Cache dùng chung `cache/`; các view augmentation lưu ở `cache/views.npz`, tính một lần cho cả ba variant.
+- `--smoke` ghi ra thư mục `*_smoke` để không bị coi là "fold đã xong" khi chạy thật.
+- Thêm `--epochs`, `--folds`, `--tag`.
+- Link network ghi thêm loss và validation MAE mỗi epoch (chỉ để vẽ đồ thị, không đổi huấn luyện).
+- Thứ tự khởi tạo module và thứ tự lấy số ngẫu nhiên giữ nguyên như file gốc.
