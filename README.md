@@ -144,10 +144,3 @@ Link network giống nhau ở cả ba variant: MAE link trên validation giảm 
 - Chi phí: `sia` và `sia_cnnae` train lâu hơn `g3` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
 - Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
 
-## 7. Khác so với 3 file gốc
-
-- Cache dùng chung `cache/`; các view augmentation lưu ở `cache/views.npz`, tính một lần cho cả ba variant.
-- `--smoke` ghi ra thư mục `*_smoke` để không bị coi là "fold đã xong" khi chạy thật.
-- Thêm `--epochs`, `--folds`, `--tag`.
-- Link network ghi thêm loss và validation MAE mỗi epoch (chỉ để vẽ đồ thị, không đổi huấn luyện).
-- Thứ tự khởi tạo module và thứ tự lấy số ngẫu nhiên giữ nguyên như file gốc.
