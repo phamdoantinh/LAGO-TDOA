@@ -1,5 +1,13 @@
+# Dữ liệu và cache
 /data/
+/cache/
+
+# Kết quả chạy và log
 /runs*/
-/cache/ 
-/log/
-/__pycache__ 
+/logs/
+*.log
+
+# Python cache & môi trường ảo
+__pycache__/
+*.py[cod]
+.venv/
