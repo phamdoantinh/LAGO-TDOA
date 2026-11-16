@@ -10,12 +10,14 @@ static uwb_periodic_t hb;
 static uint8_t  hb_frame[UWB_LEN_DATA];
 static uint8_t  cir[UWB_CIR_BUF_LEN];
 static uint32_t hb_round, last_hb_round;
+static uint32_t last_tx_tick;       /* lần cuối phát HB thành công */
 
 /* HB đã phát xong: báo lên UART bằng TX timestamp, rồi (tùy chọn) bật lại RX */
 static void hb_sent(int restart_rx)
 {
     g_uwb.tx_done = 0;
     hb.armed = 0;
+    last_tx_tick = HAL_GetTick();
 
     uint8_t ts[5];
     memcpy(ts, g_uwb.tx_ts, 5);
@@ -29,20 +31,25 @@ static void hb_sent(int restart_rx)
 
 static void hb_try_arm(void)
 {
-    memset(hb_frame, 0, sizeof hb_frame);
-    hb_frame[0] = 0;                                   /* 0 = heartbeat */
-    memcpy(hb_frame + 1, &hb_round, 4);
+    uwb_frame_build(hb_frame, 0, hb_round);           /* 0 = heartbeat */
     if (uwb_periodic_arm(&hb, hb_frame) < 0) {
         hb.armed = 0;
         uwb_rx_start();
     }
 }
 
-void uwb_app_init(void)
+static void start_radio(void)
 {
-    if (uwb_init() != 0) Error_Handler();
     uwb_periodic_start(&hb, UWB_HB_PERIOD_MS);
     uwb_rx_start();
+    last_tx_tick = HAL_GetTick();
+}
+
+void uwb_app_init(void)
+{
+    uwb_wdg_start();
+    if (uwb_init() != 0) Error_Handler();
+    start_radio();
 }
 
 void uwb_app_loop(void)
@@ -97,5 +104,11 @@ void uwb_app_loop(void)
     }
 
     if (!hb.armed && uwb_periodic_due(&hb)) hb_try_arm();
+
+    /* Tự phục hồi: HB phải ra mỗi 150 ms; quá UWB_TX_STALL_MS không phát được -> khởi tạo lại DW1000 */
+    if ((HAL_GetTick() - last_tx_tick) > UWB_TX_STALL_MS) {
+        if (uwb_reinit() != 0) Error_Handler();             /* lỗi hẳn -> treo -> watchdog reset MCU */
+        start_radio();
+    }
 }
 #endif

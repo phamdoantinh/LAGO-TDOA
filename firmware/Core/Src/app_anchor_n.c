@@ -7,11 +7,29 @@
 
 static uint8_t  cir[UWB_CIR_BUF_LEN];
 static uint32_t last_hb_round;
+static uint32_t last_rx_tick;       /* lần cuối nhận được frame hợp lệ */
+static uint32_t last_reset_tick;    /* lần cuối reset receiver */
 
 void uwb_app_init(void)
 {
+    uwb_wdg_start();
     if (uwb_init() != 0) Error_Handler();
     uwb_rx_start();
+    last_rx_tick = last_reset_tick = HAL_GetTick();
+}
+
+/* HB đến mỗi 150 ms, nên im lặng vài giây là bất thường (receiver kẹt sau lỗi, DW1000 sụt áp...) */
+static void watchdog_radio(void)
+{
+    uint32_t now = HAL_GetTick();
+    if ((now - last_rx_tick) > UWB_REINIT_SILENCE_MS) {
+        if (uwb_reinit() != 0) Error_Handler();             /* lỗi hẳn -> treo -> watchdog reset MCU */
+        uwb_rx_start();
+        last_rx_tick = last_reset_tick = HAL_GetTick();
+    } else if ((now - last_rx_tick) > UWB_RX_SILENCE_MS && (now - last_reset_tick) > UWB_RX_SILENCE_MS) {
+        uwb_rx_reset();
+        last_reset_tick = now;
+    }
 }
 
 void uwb_app_loop(void)
@@ -22,6 +40,7 @@ void uwb_app_loop(void)
 
     if (g_uwb.rx_ok) {
         g_uwb.rx_ok = 0;
+        last_rx_tick = HAL_GetTick();
 
         uint8_t  type = g_uwb.rx_data[0];
         uint32_t round;
@@ -44,5 +63,7 @@ void uwb_app_loop(void)
         }
         HAL_GPIO_TogglePin(LED1_GPIO_Port, LED1_Pin);
     }
+
+    watchdog_radio();
 }
 #endif

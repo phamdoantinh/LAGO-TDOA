@@ -9,25 +9,45 @@ extern SPI_HandleTypeDef hspi1;
 
 uwb_evt_t g_uwb;
 volatile uint32_t g_uwb_late;
+volatile uint32_t g_uwb_reinit;
+volatile uint32_t g_uwb_rxreset;
+volatile uint32_t g_uwb_foreign;
 uint16_t g_cir_start_idx;
 
-/* ---------------- Cấu hình radio ---------------- */
+/* ---------------- Cấu hình radio (chọn profile trong uwb_config.h) ----------------
+ * SFD timeout = preamble + 1 + độ dài SFD - PAC.
+ * Độ dài SFD: 6.8M = 8 symbol, 850k nsSFD = 16, 110k nsSFD = 64.
+ * PAC theo Bảng 6 User Manual: preamble 128 -> 8, 512 -> 16, 1024 -> 32. */
+#if (UWB_PROFILE == UWB_PROFILE_FAST)
 static dwt_config_t cfg = {
-    2,               /* Channel */
-    DWT_PRF_64M,     /* PRF */
-    DWT_PLEN_128,    /* Preamble length */
-    DWT_PAC8,        /* PAC */
-    9, 9,            /* TX / RX preamble code */
-    0,               /* nsSFD */
-    DWT_BR_6M8,      /* 6.8 Mbps */
-    DWT_PHRMODE_STD,
-    (128 + 1 + 8 - 8) /* SFD timeout = preamble + 1 + SFD - PAC */
+    2, DWT_PRF_64M, DWT_PLEN_128, DWT_PAC8, 9, 9,
+    0,               /* SFD chuẩn */
+    DWT_BR_6M8, DWT_PHRMODE_STD,
+    (128 + 1 + 8 - 8)
 };
+#define UWB_FOFS_MULT FREQ_OFFSET_MULTIPLIER
+#elif (UWB_PROFILE == UWB_PROFILE_MID)
+static dwt_config_t cfg = {
+    2, DWT_PRF_64M, DWT_PLEN_512, DWT_PAC16, 9, 9,
+    1,               /* SFD riêng của Decawave: nhận ổn định hơn SFD chuẩn ở 850k */
+    DWT_BR_850K, DWT_PHRMODE_STD,
+    (512 + 1 + 16 - 16)
+};
+#define UWB_FOFS_MULT FREQ_OFFSET_MULTIPLIER
+#elif (UWB_PROFILE == UWB_PROFILE_LONG)
+static dwt_config_t cfg = {
+    2, DWT_PRF_64M, DWT_PLEN_1024, DWT_PAC32, 9, 9,
+    1,               /* SFD riêng của Decawave (64 symbol ở 110k) */
+    DWT_BR_110K, DWT_PHRMODE_STD,
+    (1024 + 1 + 64 - 32)
+};
+#define UWB_FOFS_MULT FREQ_OFFSET_MULTIPLIER_110KB
+#else
+#error "UWB_PROFILE không hợp lệ"
+#endif
 
-/* Bảng 7 API Guide (smart power BẬT), channel 2, PRF 64M: 0x07274767
- * byte: BOOSTP125 | BOOSTP250 | BOOSTP500 | NORMAL. Preamble 128 -> frame ~170-180 us nên chip dùng byte BOOSTP250 (+6 dB).
- * Giá trị của Decawave chọn cho EVB1000, board của bạn có thể cần chỉnh lại. */
-static dwt_txconfig_t txcfg = { 0xC2, 0x07274767UL };   /* PGdly ch2 = 0xC2 (Bảng 5) */
+/* Công suất phát: xem giải thích trong uwb_config.h */
+static dwt_txconfig_t txcfg = { UWB_TX_PGDLY, UWB_TXPOWER };
 
 /* ---------------- Port SPI cho driver ---------------- */
 int writetospi(uint16_t headerLength, const uint8_t *headerBuffer,
@@ -86,6 +106,46 @@ uint32_t uwb_micros(void)
     return ms * 1000u + (SysTick->LOAD - val) / (SystemCoreClock / 1000000u);
 }
 
+/* ---------------- Số ngẫu nhiên (xorshift32), seed từ UID của STM32 + giờ DW1000 ---------------- */
+static uint32_t rng_state = 0x6D2B79F5u;
+
+static void rng_seed(void)
+{
+    const volatile uint32_t *uid = (const volatile uint32_t *)UID_BASE;
+    rng_state ^= uid[0] ^ (uid[1] << 7) ^ (uid[2] << 13) ^ dwt_readsystimestamphi32() ^ SysTick->VAL;
+    if (rng_state == 0) rng_state = 0x6D2B79F5u;
+}
+
+uint32_t uwb_rand(void)
+{
+    uint32_t x = rng_state;
+    x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+    return rng_state = x;
+}
+
+/* ---------------- Watchdog độc lập (IWDG), ghi thanh ghi trực tiếp, không cần bật module HAL ---------------- */
+static uint8_t wdg_on;
+
+void uwb_wdg_start(void)
+{
+#if UWB_USE_IWDG
+    DBGMCU->CR |= DBGMCU_CR_DBG_IWDG_STOP;     /* dừng watchdog khi CPU đang halt bởi debugger */
+    IWDG->KR  = 0xCCCC;                         /* bật watchdog (LSI tự bật) */
+    IWDG->KR  = 0x5555;                         /* cho phép ghi PR / RLR */
+    IWDG->PR  = 4;                              /* LSI / 64 (~625 Hz với LSI 40 kHz) */
+    IWDG->RLR = 1875;                           /* ~3 s (2..4 s vì LSI dao động 30..60 kHz) */
+    uint32_t t0 = HAL_GetTick();
+    while (IWDG->SR != 0 && (HAL_GetTick() - t0) < 50) { }
+    IWDG->KR  = 0xAAAA;
+    wdg_on = 1;
+#endif
+}
+
+void uwb_wdg_kick(void)
+{
+    if (wdg_on) IWDG->KR = 0xAAAA;
+}
+
 /* ---------------- Callback của driver ---------------- */
 static void cb_tx(const dwt_cb_data_t *cb)
 {
@@ -96,9 +156,12 @@ static void cb_tx(const dwt_cb_data_t *cb)
 
 static void cb_rxok(const dwt_cb_data_t *cb)
 {
-    if (cb->datalength != UWB_LEN_DATA + 2) { g_uwb.rx_fail = 1; return; }   /* không phải frame của hệ thống */
+    /* không phải frame của hệ thống */
+    if (cb->datalength != UWB_LEN_DATA + 2) { g_uwb_foreign++; g_uwb.rx_fail = 1; return; }
 
     dwt_readrxdata(g_uwb.rx_data, UWB_LEN_DATA, 0);
+    if (g_uwb.rx_data[UWB_NET_ID_OFFSET] != UWB_NET_ID) { g_uwb_foreign++; g_uwb.rx_fail = 1; return; }
+
     dwt_readrxtimestamp(g_uwb.rx_ts);
 
     /* RX power / FP power theo User Manual 4.7.1-4.7.2 (chưa hiệu chỉnh vùng > -88 dBm như thư viện thotro) */
@@ -112,13 +175,16 @@ static void cb_rxok(const dwt_cb_data_t *cb)
     g_uwb.rx_dbm = 10.0f * log10f(c * 131072.0f / (n * n)) - A;
     g_uwb.fp_dbm = 10.0f * log10f(f / (n * n)) - A;
 
+    /* Lệch tần số so với bên phát (ppm). Nếu |giá trị| > ~10 ppm thì crystal của board nên được trim. */
+    g_uwb.clk_ppm = (float)dwt_readcarrierintegrator() * (float)(UWB_FOFS_MULT * HERTZ_TO_PPM_MULTIPLIER_CHAN_2);
+
     g_uwb.rx_ok = 1;
 }
 
 static void cb_rxfail(const dwt_cb_data_t *cb) { (void)cb; g_uwb.rx_fail = 1; }
 
 /* ---------------- API ---------------- */
-int uwb_init(void)
+static int init_once(void)
 {
     HAL_GPIO_WritePin(DW_NSS_GPIO_Port, DW_NSS_Pin, GPIO_PIN_SET);
     dw_reset();
@@ -126,9 +192,13 @@ int uwb_init(void)
     spi_rate(SPI_BAUDRATEPRESCALER_4);                 /* <= 3 MHz khi init */
     if (dwt_initialise(DWT_LOADUCODE) == DWT_ERROR) return -1;
     spi_rate(SPI_BAUDRATEPRESCALER_2);
+    if (dwt_readdevid() != DWT_DEVICE_ID) {            /* SPI tốc độ cao đọc sai (dây dài, nhiễu) -> giữ tốc độ thấp */
+        spi_rate(SPI_BAUDRATEPRESCALER_4);
+        if (dwt_readdevid() != DWT_DEVICE_ID) return -1;
+    }
 
     dwt_configure(&cfg);
-    dwt_setsmarttxpower(1);
+    dwt_setsmarttxpower(UWB_SMART_TXPOWER);
     dwt_configuretxrf(&txcfg);
     dwt_setrxantennadelay(UWB_ANT_DLY);
     dwt_settxantennadelay(UWB_ANT_DLY);
@@ -139,8 +209,29 @@ int uwb_init(void)
     return 0;
 }
 
+int uwb_init(void)
+{
+    for (uint8_t i = 0; i < UWB_INIT_RETRIES; i++) {
+        uwb_wdg_kick();
+        if (init_once() == 0) {
+            rng_seed();
+            return 0;
+        }
+        HAL_Delay(20);                                 /* DW1000 có thể chưa ổn định nguồn ngay sau khi cấp điện */
+    }
+    return -1;
+}
+
+int uwb_reinit(void)
+{
+    g_uwb_reinit++;
+    g_uwb.tx_done = g_uwb.tx_fail = g_uwb.rx_ok = g_uwb.rx_fail = 0;
+    return uwb_init();
+}
+
 void uwb_poll(void)
 {
+    uwb_wdg_kick();
     uart_service();
     for (uint8_t i = 0; i < 4 && HAL_GPIO_ReadPin(DW_IRQ_GPIO_Port, DW_IRQ_Pin) == GPIO_PIN_SET; i++)
         dwt_isr();
@@ -151,6 +242,28 @@ void uwb_rx_start(void)
 {
     dwt_forcetrxoff();
     dwt_rxenable(DWT_START_RX_IMMEDIATE);
+}
+
+void uwb_rx_reset(void)
+{
+    g_uwb_rxreset++;
+    dwt_forcetrxoff();
+    dwt_rxreset();
+    dwt_rxenable(DWT_START_RX_IMMEDIATE);
+}
+
+uint32_t uwb_rx_hi32(void)
+{
+    return (uint32_t)g_uwb.rx_ts[1] | ((uint32_t)g_uwb.rx_ts[2] << 8) |
+           ((uint32_t)g_uwb.rx_ts[3] << 16) | ((uint32_t)g_uwb.rx_ts[4] << 24);
+}
+
+void uwb_frame_build(uint8_t *frame, uint8_t type, uint32_t round)
+{
+    memset(frame, 0, UWB_LEN_DATA);
+    frame[0] = type;
+    memcpy(frame + 1, &round, 4);
+    frame[UWB_NET_ID_OFFSET] = UWB_NET_ID;
 }
 
 void uwb_read_cir(uint8_t *buf)
@@ -176,6 +289,7 @@ void uwb_periodic_start(uwb_periodic_t *p, uint32_t period_ms)
     p->period_ms   = period_ms;
     p->period_hi32 = period_ms * UWB_HI32_PER_MS;          /* chẵn nên bit thấp bị bỏ không ảnh hưởng */
     p->armed       = 0;
+    p->jitter_hi32 = 0;
     p->next_raw    = (dwt_readsystimestamphi32() + 20UL * UWB_HI32_PER_MS) & 0xFFFFFFFEUL;
     p->gate_tick   = HAL_GetTick();
 }
@@ -224,8 +338,40 @@ int uwb_periodic_arm(uwb_periodic_t *p, const uint8_t *frame)
     }
 
     p->armed = 1;
-    /* mốc kế tiếp = next_raw cũ + chu kỳ; gate nằm UWB_GATE_MS trước mốc đó (tính theo HAL tick) */
-    p->gate_tick = HAL_GetTick() + (uint32_t)rem / UWB_HI32_PER_MS + p->period_ms - UWB_GATE_MS;
-    p->next_raw += p->period_hi32;      /* cộng thẳng vào lịch, KHÔNG đọc lại TX timestamp (đã gồm antenna delay) */
+
+    /* Khoảng tới lần phát sau = chu kỳ (+ lệch ngẫu nhiên nếu bật), luôn chẵn */
+    uint32_t step = p->period_hi32;
+    if (p->jitter_hi32) {
+        int32_t j = (int32_t)(uwb_rand() % (2u * p->jitter_hi32 + 1u)) - (int32_t)p->jitter_hi32;
+        step = (uint32_t)((int32_t)step + j) & 0xFFFFFFFEUL;
+    }
+
+    /* mốc kế tiếp = next_raw cũ + step; gate nằm UWB_GATE_MS trước mốc đó (tính theo HAL tick) */
+    p->gate_tick = HAL_GetTick() + (uint32_t)rem / UWB_HI32_PER_MS + step / UWB_HI32_PER_MS - UWB_GATE_MS;
+    p->next_raw += step;      /* cộng thẳng vào lịch, KHÔNG đọc lại TX timestamp (đã gồm antenna delay) */
     return 0;
+}
+
+void uwb_periodic_align(uwb_periodic_t *p, uint32_t ref_hi32, uint32_t grid_hi32, uint32_t offset_hi32)
+{
+    if (p->armed || grid_hi32 == 0) return;
+
+    int32_t ahead = (int32_t)(p->next_raw - ref_hi32);
+    if (ahead < 0) return;                                  /* ref phải nằm trước lần phát kế tiếp */
+
+    int32_t d = (int32_t)offset_hi32 - (int32_t)((uint32_t)ahead % grid_hi32);
+    if (d >  (int32_t)(grid_hi32 / 2)) d -= (int32_t)grid_hi32;
+    if (d < -(int32_t)(grid_hi32 / 2)) d += (int32_t)grid_hi32;
+
+    uint32_t now  = dwt_readsystimestamphi32();
+    uint32_t next = (p->next_raw + (uint32_t)d) & 0xFFFFFFFEUL;
+    /* Không dời lần phát vào quá sát hiện tại (cần >= ARM_LEAD + 2 ms để kịp nạp lệnh) */
+    for (uint8_t i = 0; i < 8 && (int32_t)(next - now) < (int32_t)(UWB_ARM_LEAD + 2UL * UWB_HI32_PER_MS); i++)
+        next += grid_hi32;
+
+    int32_t rem = (int32_t)(next - now);
+    if (rem <= 0) return;                                   /* không xảy ra trong thực tế, phòng hờ */
+
+    p->next_raw  = next;
+    p->gate_tick = HAL_GetTick() + (uint32_t)rem / UWB_HI32_PER_MS - UWB_GATE_MS;
 }
