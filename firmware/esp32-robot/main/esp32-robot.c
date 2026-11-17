@@ -51,8 +51,9 @@ static const char *TAG = "DUAL_ENC_FUSION";
 #define GYRO_SCALE_2000DPS      16.4f           // LSB/(deg/s) ứng với cấu hình +-2000 dps (0x18)
 #define TARGET_TURN_ANGLE       115.0f          // Ngưỡng bắt sự kiện xoay 120 độ (độ)
 #define GYRO_DEADZONE_DPS       2.0f            // Ngưỡng lọc nhiễu khi robot đi thẳng / đứng yên
+#define YAW_DEADZONE_DPS        0.5f            // Ngưỡng lọc nhiễu khi tích phân góc yaw có dấu (deg/s)
 
-/* ================= 2. CẤU TRÚC GÓI TIN BINARY (30 BYTES) ================= */
+/* ================= 2. CẤU TRÚC GÓI TIN BINARY (34 BYTES) ================= */
 #define SYNC_BYTE_1             0x55
 #define SYNC_BYTE_2             0xAA
 
@@ -66,8 +67,12 @@ typedef struct __attribute__((packed)) {
     float    accum_angle;       // 23..26: Góc xoay tích lũy hiện tại trên IMU (độ)
     uint8_t  turn_120_flag;     // 27: Binary Flag (1 = Vừa xoay 120 độ & reset 2 encoder, 0 = Đi thẳng)
     uint8_t  turn_count;        // 28: Thứ tự đoạn thẳng / số lần đã rẽ 120 độ (Segment ID)
-    uint8_t  crc;               // 29: XOR Checksum từ byte 0 đến byte 28
+    float    yaw_deg;           // 29..32: Góc yaw CÓ DẤU quanh trục thẳng đứng (độ, CCW nhìn từ trên = dương),
+                                //         tích phân liên tục, KHÔNG suy giảm, KHÔNG reset khi rẽ
+    uint8_t  crc;               // 33: XOR Checksum từ byte 0 đến byte 32
 } sync_packet_t;
+
+_Static_assert(sizeof(sync_packet_t) == 34, "sync_packet_t phai dung 34 bytes (khop PACKET_FORMAT trong fusion_server.py)");
 
 /* ================= 3. BIẾN TOÀN CỤC ĐỒNG BỘ (THREAD-SAFE) ================= */
 static portMUX_TYPE s_spinlock = portMUX_INITIALIZER_UNLOCKED;
@@ -76,6 +81,7 @@ static volatile int32_t  g_right_ticks      = 0;
 static volatile int64_t  g_last_left_us     = 0;
 static volatile int64_t  g_last_right_us    = 0;
 static volatile float    g_current_angle    = 0.0f;
+static volatile float    g_yaw_deg          = 0.0f;
 static volatile uint8_t  g_turn_120_pending = 0;
 static volatile uint8_t  g_turn_count       = 0;
 
@@ -155,24 +161,50 @@ static void imu_task(void *arg)
     i2c_write_byte(MPU9250_ADDR, 0x1A, 0x03);
     i2c_write_byte(MPU9250_ADDR, 0x1B, 0x18);
 
-    // Tự động lấy mẫu Bias Gyro trong 2 giây đầu (200 mẫu)
+    // Tự động lấy mẫu Bias Gyro + hướng trọng lực trong 2 giây đầu (200 mẫu)
     ESP_LOGI(TAG, "Giu yen cam bien 2 giay de Calibrate Gyro...");
     float bias_gx = 0.0f, bias_gy = 0.0f, bias_gz = 0.0f;
+    float acc_x = 0.0f, acc_y = 0.0f, acc_z = 0.0f;
+    int gyro_n = 0, acc_n = 0;
     uint8_t raw[6];
     for (int i = 0; i < 200; i++) {
         if (i2c_read_bytes(MPU9250_ADDR, 0x43, raw, 6) == ESP_OK) {
             bias_gx += (int16_t)((raw[0] << 8) | raw[1]) / GYRO_SCALE_2000DPS;
             bias_gy += (int16_t)((raw[2] << 8) | raw[3]) / GYRO_SCALE_2000DPS;
             bias_gz += (int16_t)((raw[4] << 8) | raw[5]) / GYRO_SCALE_2000DPS;
+            gyro_n++;
+        }
+        // Khi đứng yên, gia tốc kế chỉ đo trọng lực -> cho biết trục thẳng đứng
+        if (i2c_read_bytes(MPU9250_ADDR, 0x3B, raw, 6) == ESP_OK) {
+            acc_x += (int16_t)((raw[0] << 8) | raw[1]);
+            acc_y += (int16_t)((raw[2] << 8) | raw[3]);
+            acc_z += (int16_t)((raw[4] << 8) | raw[5]);
+            acc_n++;
         }
         vTaskDelay(pdMS_TO_TICKS(10));
     }
-    bias_gx /= 200.0f;
-    bias_gy /= 200.0f;
-    bias_gz /= 200.0f;
+    if (gyro_n > 0) {
+        bias_gx /= gyro_n;
+        bias_gy /= gyro_n;
+        bias_gz /= gyro_n;
+    }
     ESP_LOGI(TAG, "Calibrate xong! Bias Gyro (dps): X=%.2f, Y=%.2f, Z=%.2f", bias_gx, bias_gy, bias_gz);
 
+    // Vector đơn vị hướng LÊN (ngược trọng lực) trong hệ trục cảm biến.
+    // Nhờ vậy yaw luôn là góc xoay quanh trục thẳng đứng dù MPU gắn nằm ngang, dựng đứng hay nghiêng.
+    float up_x = 0.0f, up_y = 0.0f, up_z = 1.0f;
+    float acc_norm = sqrtf(acc_x * acc_x + acc_y * acc_y + acc_z * acc_z);
+    if (acc_n > 0 && acc_norm > 1.0f) {
+        up_x = acc_x / acc_norm;
+        up_y = acc_y / acc_norm;
+        up_z = acc_z / acc_norm;
+    } else {
+        ESP_LOGW(TAG, "Khong doc duoc gia toc ke -> mac dinh truc Z huong len");
+    }
+    ESP_LOGI(TAG, "Truc thang dung (he truc cam bien): X=%.2f, Y=%.2f, Z=%.2f", up_x, up_y, up_z);
+
     float ax_ang = 0.0f, ay_ang = 0.0f, az_ang = 0.0f;
+    float yaw_deg = 0.0f;
     bool is_turning_120 = false;
     int64_t prev_us = esp_timer_get_time();
     TickType_t last_wake = xTaskGetTickCount();
@@ -191,6 +223,14 @@ static void imu_task(void *arg)
         float gx = ((int16_t)((raw[0] << 8) | raw[1]) / GYRO_SCALE_2000DPS) - bias_gx;
         float gy = ((int16_t)((raw[2] << 8) | raw[3]) / GYRO_SCALE_2000DPS) - bias_gy;
         float gz = ((int16_t)((raw[4] << 8) | raw[5]) / GYRO_SCALE_2000DPS) - bias_gz;
+
+        // Yaw có dấu = thành phần vận tốc góc quanh trục thẳng đứng (CCW nhìn từ trên = dương).
+        // Không suy giảm, không reset khi rẽ -> server dùng độ chênh yaw giữa các gói để
+        // kiểm tra số xung encoder có khớp với chuyển động xoay thật của robot hay không.
+        float yaw_rate = gx * up_x + gy * up_y + gz * up_z;
+        if (fabsf(yaw_rate) >= YAW_DEADZONE_DPS) {
+            yaw_deg += yaw_rate * dt;
+        }
 
         float omega_total = sqrtf(gx * gx + gy * gy + gz * gz);
 
@@ -235,6 +275,7 @@ static void imu_task(void *arg)
 
         portENTER_CRITICAL(&s_spinlock);
         g_current_angle = total_angle;
+        g_yaw_deg       = yaw_deg;
         portEXIT_CRITICAL(&s_spinlock);
     }
 }
@@ -305,6 +346,7 @@ static void uart2_rx_task(void *arg)
                             pkt.left_ticks     = g_left_ticks;
                             pkt.right_ticks    = g_right_ticks;
                             pkt.accum_angle    = g_current_angle;
+                            pkt.yaw_deg        = g_yaw_deg;
                             pkt.turn_120_flag  = g_turn_120_pending;
                             pkt.turn_count     = g_turn_count;
                             g_turn_120_pending = 0; // Xóa cờ sau khi đã lấy vào bản tin
