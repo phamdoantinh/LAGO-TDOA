@@ -117,15 +117,15 @@ Thời gian tham khảo từ log smoke (GPU, rất sơ bộ): khoảng 2 giây m
 
 ### 6.3 Kết quả đầy đủ (5 fold x 350 epoch)
 
-Chạy ngày 15/11/2026, GPU, 1 lần chạy mỗi variant. MAE 3D, đơn vị m. "std" là độ lệch chuẩn giữa 5 model (mỗi model train trên một fold), không phải giữa các seed.
+Chạy ngày 15/11/2026 (`lago` chạy lại ngày 09/12/2026), GPU, 1 lần chạy mỗi variant. MAE 3D, đơn vị m. "std" là độ lệch chuẩn giữa 5 model (mỗi model train trên một fold), không phải giữa các seed.
 
 | variant | J validation | S | D | O | RACKS2 (TB ± std 5 model) | RACKS2 (gộp 5 model) | thời gian |
 |---|---|---|---|---|---|---|---|
-| lago | 0.2445 | 0.1945 | 0.2399 | 0.2992 | 0.2939 ± 0.0075 | 0.2894 | 0.17 h |
+| lago | 0.2445 | 0.1947 | 0.2394 | 0.2995 | 0.2918 ± 0.0049 | 0.2873 | 0.20 h |
 | sia (stream) | **0.2430** | 0.1938 | 0.2389 | 0.2962 | **0.2769 ± 0.0135** | **0.2702** | 0.85 h |
 | sia_cnnae (stream) | 0.2454 | 0.1959 | 0.2444 | 0.2961 | 0.2978 ± 0.0250 | 0.2897 | 0.93 h |
 
-Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `lago`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `lago` trong package này cho 0.294 ± 0.008 và 0.2445, tức tái lập được trong phạm vi sai số.
+Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `lago`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `lago` trong package này cho 0.292 ± 0.005 và 0.2445, tức tái lập được trong phạm vi sai số.
 
 Validation MSE tốt nhất của prior (đơn vị m², chọn theo epoch tốt nhất):
 
@@ -139,7 +139,7 @@ Link network giống nhau ở cả ba variant: MAE link trên validation giảm 
 
 **Nhận xét**
 - Trên validation RACKS, ba variant gần như bằng nhau (J chênh nhau 0.0024 m), nên chưa thể nói variant nào tốt hơn.
-- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.294 của `lago`, chênh 0.017 m). Mức chênh này chỉ cỡ 1–2 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
+- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.292 của `lago`, chênh 0.015 m). Mức chênh này chỉ cỡ 1–3 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
 - `sia_cnnae` không cải thiện so với `sia` và có std lớn nhất trên RACKS2 (0.025).
 - Chi phí: `sia` và `sia_cnnae` train lâu hơn `lago` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
 - Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
@@ -187,7 +187,7 @@ Thiết lập huấn luyện của paper: encoder 4 layer (mục VI; mục IV.E 
 | | MAE | giảm so với TDoA |
 |---|---|---|
 | TDoA trên RACKS2 của mình | 1.660 | |
-| lago | 0.294 | 82.3% |
+| lago | 0.292 | 82.4% |
 | sia | 0.277 | 83.3% |
 | sia_cnnae | 0.298 | 82.1% |
 | Paper, cấu hình 9 (TDoA 1.48) | 0.39 | 73.6% |

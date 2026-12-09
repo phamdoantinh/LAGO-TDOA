@@ -1,5 +1,6 @@
 # Dữ liệu và cache
 /data/
+/dataset/
 /cache/
 .cache/
 
@@ -16,6 +17,10 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+.python-version
+pyproject.toml
+uv.lock
+/src/
 
 # STM32CubeIDE / C/C++ build artifacts
 Debug/
