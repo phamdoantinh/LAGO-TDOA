@@ -1,11 +1,16 @@
-# Dữ liệu và cache
+# Dữ liệu, tài liệu nặng và code legacy
 /data/
 /dataset/
 /cache/
 .cache/
+*.pdf
+G3_Review_experiment_code/
 
-# Kết quả chạy và log
-/runs*/
+# Kết quả chạy, trọng số và log (chỉ giữ lại ảnh biểu đồ trong runs/plots/)
+/runs/*
+!/runs/plots/
+/runs_*/
+/exp_runs*/
 /logs/
 *.log
 uwb_log_*.csv

@@ -4,7 +4,7 @@ import torch
 from ..config import Q
 
 
-def gn(Rw, M, tau, w0, mu, kappa, z, apos, lo, hi, trace=None):
+def gn(Rw, M, tau, w0, mu, kappa, z, apos, lo, hi, trace=None, hook=None):
     """Rw, M, w0: (B, K, A) corrected pseudo-ranges, mask, link weights; tau: (B, K) age in s; mu: (B, 2) prior mean.
     State (p, v) with p_k = p - v * tau_k; the clock offset of every packet is removed in closed form.
     Minimises 1/2 sum w r^2 (Huber via IRLS) + 1/2 kappa |p - mu|^2 + 1/2 0.2 |v|^2 with 20 damped Gauss-Newton steps.
@@ -52,7 +52,13 @@ def gn(Rw, M, tau, w0, mu, kappa, z, apos, lo, hi, trace=None):
         x = x - torch.linalg.solve(H + Q["lm"] * torch.diag_embed(torch.diagonal(H, dim1=1, dim2=2)) + 1e-9 * eye, g)
         x[:, 0].clamp_(lo[0], hi[0])
         x[:, 1].clamp_(lo[1], hi[1])
-    r_final = lin(x)[0]
+    r_final, u_final, w_final = lin(x)
+    if hook is not None:
+        ubar = (w_final[..., None] * u_final).sum(-2, keepdim=True) / w_final.sum(-1, keepdim=True).clamp(min=1e-12)[..., None]
+        Jp = -(u_final - ubar) * Mf[..., None]
+        J = torch.cat([Jp, -Jp * tau[:, :, None, None]], -1).reshape(B, -1, 4)
+        Hd = torch.einsum("bni,bn,bnj->bij", J, w_final.reshape(B, -1), J)
+        hook(x, Hd, Mf)
     if trace is not None:
         trace.append({"iter": Q["gn_iters"], "p": x[0, :2].tolist(), "v": x[0, 2:].tolist(), "objective": float(objective(x, r_final)[0])})
     return x[:, :2], r_final[:, -1]

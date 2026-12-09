@@ -21,7 +21,7 @@ class Fuser:
         self.muz = np.asarray(mu[:, 2:3], np.float64)
 
     @torch.no_grad()
-    def run(self, K=LAGO["K"], kappa=LAGO["kappa"], calibrate=True, probe=None):
+    def run(self, K=LAGO["K"], kappa=LAGO["kappa"], calibrate=True, probe=None, hook=None):
         """Returns the 3D prediction (x, y fused; z of the prior), the final offsets, the per-anchor sample counts, and,
         if `probe` is a position in the stream, every intermediate quantity of that packet."""
         W = torch.as_tensor(Split(self.t_all, self.gidx, K).W, device=self.dev)
@@ -39,7 +39,7 @@ class Fuser:
             tau = (self.t[idx][:, None] - self.t[Wc]) * ok
             Rw = self.rho[Wc] - self.bhat[Wc] - off                                       # doc 4.3 c): rho~ = rho - b - o
             M = self.avail[Wc] & ok[..., None]
-            p, r = gn(Rw, M, tau, self.w0[Wc], self.mu[idx], kappa, self.z, self.apos, self.lo, self.hi)
+            p, r = gn(Rw, M, tau, self.w0[Wc], self.mu[idx], kappa, self.z, self.apos, self.lo, self.hi, hook=hook)
             out[idx] = p
             if probe is not None and a <= probe < a + step:
                 j = probe - a

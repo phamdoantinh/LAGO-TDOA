@@ -1,199 +1,213 @@
-# LAGO family: lago / sia / sia_cnnae
+# LAGO-TDoA: Learning-Assisted Geometric Optimization with Online Calibration
 
-Định vị UWB TDoA trong nhà trên bộ dữ liệu RACKS (train + validation) và RACKS2 (test).
-Ba biến thể khác nhau ở **block 1 (prior network)**, dùng chung một pipeline; block 2-4, dữ liệu, fold và validation view giống hệt nhau.
+Định vị UWB TDoA trong nhà trên bộ dữ liệu **RACKS** (train + validation, 13 076 packet) và **RACKS2** (test, 6 888 packet).
+Hệ thống gồm 4 khối nối tiếp; 3 biến thể (`lago`, `sia`, `sia_cnnae`) chỉ khác nhau ở **Block 1 (prior network)** và dùng chung Block 2–4, dữ liệu, fold và validation view (`S`, `D`, `O`).
 
-## 1. Pipeline
+## 1. Pipeline & Ba biến thể
 
-| Block | Việc làm | Có train không |
+| Block | Chức năng | Có train không |
 |---|---|---|
 | Tiền xử lý | Gói thô → packet (15 anchor chung), TDoA cổ điển, nhãn từ `gt.csv` | không |
-| 1. Prior network | CIR + p_TDoA của các packet → ước lượng mu (hiệu chỉnh p_TDoA) | có (P1: anchor dropout + offset ngẫu nhiên) |
-| 2. Link network | CIR + trạng thái sync + công suất của từng link → bias b và sigma | có |
-| 3. Window solver | Gauss-Newton trên 32 packet gần nhất, vận tốc không đổi, Huber, prior kappa = 0.1 | không |
-| 4. Calibration | Offset từng anchor, online, không cần nhãn, cập nhật mỗi 32 packet | không |
+| 1. Prior network | CIR + `p_TDoA` → ước lượng `mu` (hiệu chỉnh `p_TDoA`) | có (P1: anchor dropout + offset ngẫu nhiên) |
+| 2. Link network | CIR + trạng thái sync + công suất từng link → bias `b` và độ bất định `sigma` | có |
+| 3. Window solver | Damped Gauss-Newton trên `K = 32` packet gần nhất, vận tốc hằng, Huber `0.25`, prior `kappa = 0.1` | không |
+| 4. Calibration | Tự hiệu chuẩn offset từng anchor online, không dùng ground truth, cập nhật mỗi 32 packet | không |
 
-Ground truth chỉ dùng làm nhãn train và để chấm điểm, không bao giờ là đầu vào.
+| Variant | Mã hóa CIR | Encoder layers | Temporal | Inference | Thư mục kết quả |
+|---|---|---|---|---|---|
+| `lago` | Linear `150→64` | 4 | Causal Transformer (cửa sổ 16) | cửa sổ 16 | `runs/` |
+| `sia` | Linear `150→64` | 4 | SIA-LSTM (suy giảm theo `dt`) | `stream` / `window` | `runs_sia/` |
+| `sia_cnnae` | 1D-CNN autoencoder | 1 | SIA-LSTM | `stream` / `window` | `runs_sia_cnnae/` |
 
-## 2. Ba variant
+## 2. Cấu trúc thư mục
 
-| variant | mã hóa CIR | encoder layers | temporal | train prior | inference | thư mục ra |
-|---|---|---|---|---|---|---|
-| `lago` | Linear 150→64 | 4 | transformer, cửa sổ 16 packet | chunk 24 | cửa sổ 16 | `runs/` |
-| `sia` | Linear 150→64 | 4 | SIA-LSTM (state suy giảm theo khoảng cách thời gian) | chunk 24 + burn-in, truncated BPTT | `--infer stream` (mặc định) hoặc `window` | `runs_sia/` |
-| `sia_cnnae` | CNN autoencoder (pretrain + recon loss) | 1 | SIA-LSTM | như `sia` | như `sia` | `runs_sia_cnnae/` |
+```text
+LAGO-TDOA/
+├── lago.py                            # CLI chính: prepare | run | inspect | plot | compare
+├── run_all.sh                         # Chạy trọn bộ: prepare -> 3 variant -> plot -> compare
+├── requirements.txt
+├── lago_pkg/                          # Thư viện lõi (data, models, training, fusion, evaluation)
+│   ├── config.py                      # Hằng số ENC / PRIOR / Q / LAGO, VARIANTS, apply_variant
+│   ├── paths.py                       # Đường dẫn P.out / P.cache, log()
+│   ├── cli.py                         # Định tuyến lệnh CLI
+│   ├── data/                          # raw, tdoa, prepare, cache, splits, views
+│   ├── models/                        # prior (3 variant), cir_encoder, sia_lstm, link, common
+│   ├── training/                      # prior_windowed, prior_streaming, train_prior, train_link, pipeline
+│   ├── fusion/                        # solver (Block 3), fuser (Block 3 + 4)
+│   ├── evaluation/                    # metrics, report, plots, compare
+│   └── commands/                      # run, inspect_packet
+├── baselines/                         # Tái lập các paper đối chiếu (dùng chung cache/)
+│   └── coppens2026/                   # Coppens et al. (IEEE TWC 2026, Config 9)
+│       ├── model.py                   # TDoACorrector (per-CIR, fixed order, spatial PE)
+│       ├── train.py                   # Train standalone (30 s blocked val) & theo 5 fold / Aug9 / Aug17
+│       └── reference.py               # Số liệu công bố từ paper
+├── experiments/                       # Bộ thực nghiệm phản biện & ablation (chia nhỏ theo chủ đề)
+│   ├── PROTOCOL.md                    # Quy tắc đánh giá & danh mục module
+│   ├── runner.py                      # Điều phối chạy toàn bộ hoặc từng bài (--exp)
+│   ├── common/                        # context, fuser_eval, kalman, stats, train_helpers, report
+│   ├── sanity_and_audit.py            # Kiểm tra split, leakage, sha256, khớp kết quả official
+│   ├── link_uncertainty.py            # Đánh giá sigma_hat của LinkNet (Spearman, quantile, NLL)
+│   ├── fusion_ablation.py             # Ablation bias vs sigma-weight vs normalization vs calibration
+│   ├── prior_weak_direction.py        # Schur complement, hướng yếu, thử dịch mu, kappa=0
+│   ├── online_calibration.py          # Tracking offset (static/step/drift) & so với hằng số tĩnh
+│   ├── augmentation_ablation.py       # NoAug (1) vs Dropout P0 (9) vs P1 (17)
+│   ├── single_packet_bench.py         # Prior-1pkt / LAGO-1pkt (K=1) / LAGO-1pkt + KF
+│   ├── component_ladder.py            # Bậc tiến hóa: P0 -> P1 -> L1 -> L2 -> LAGO -> LAGO+Aux
+│   ├── temporal_evidence.py           # Can thiệp lịch sử lúc infer & độ dài cửa sổ (1, 4, 8, 16)
+│   ├── chunk_sensitivity.py           # Độ nhạy (chunk x chunks_per_step)
+│   ├── seed_stability.py              # Biến thiên theo random seed (prior + LinkNet)
+│   ├── baseline_comparison.py         # So với Coppens2026 (+KF, +Aug9/17, +Blocks 3-4, bootstrap)
+│   └── spatial_breakdown.py           # Phân rã lỗi 3D / XY / Z theo vùng West / Middle / East
+├── compare/                           # Bảng & biểu đồ so sánh các variant (compare.py)
+├── runs/plots/                        # Biểu đồ huấn luyện và đánh giá của variant `lago`
+├── cache/                             # (gitignored) Tensor chuẩn bị từ prepare + views.npz
+├── exp_runs/                          # (gitignored) Kết quả JSON, trọng số và REPORT.md của experiments/ & baselines/
+└── future_work/firmware/              # Firmware STM32 / ESP32 thu thập dữ liệu phần cứng
+```
 
-## 3. Cách chạy
+## 3. Hướng dẫn chạy
+
+### 3.1 Cài đặt và chạy pipeline chính (`lago_pkg`)
 
 ```bash
 pip install -r requirements.txt
-./run_all.sh <thư mục dữ liệu> --smoke    # kiểm tra pipeline (2 fold x 2 epoch, ra thư mục *_smoke)
-./run_all.sh <thư mục dữ liệu>            # chạy thật: 5 fold x 350 epoch x 3 variant
+
+# Kiểm tra nhanh toàn bộ pipeline (2 fold x 2 epoch -> runs*_smoke/, compare_smoke/)
+./run_all.sh <thư mục dữ liệu> --smoke
+
+# Chạy đầy đủ cả 3 variant (5 fold x 350 epoch)
+./run_all.sh <thư mục dữ liệu>
 ```
 
-`<thư mục dữ liệu>` là thư mục chứa `RACKS/` và `RACKS2/` (mỗi thư mục có `processed_full.csv`, `gt.csv`; `RACKS/` có thêm `AnchorsIIoT-28march23.csv`).
-Đường dẫn dữ liệu phải là tham số đầu tiên, các cờ đứng sau. Script không nhận `--raw`; `--raw` chỉ dùng với `python lago.py prepare`.
-
-`run_all.sh` chạy lần lượt: prepare một lần (bỏ qua nếu `cache/` đã có) → chạy từng variant → vẽ đồ thị → so sánh. Fold đã xong sẽ được bỏ qua khi chạy lại.
-
-Tùy chọn: `VARIANTS="lago sia" ./run_all.sh ...`, `... --epochs 60 --tag short`, `... --folds 0,1`, `FORCE_PREPARE=1 ./run_all.sh ...`.
-
-Từng lệnh riêng:
+Hoặc chạy từng lệnh riêng lẻ:
 
 ```bash
-python lago.py prepare --raw <thư mục dữ liệu>
-python lago.py run --variant sia --infer stream      # lago | sia | sia_cnnae
-python lago.py plot --variant sia                    # vẽ lại đồ thị từ JSON
-python lago.py compare                               # so sánh các variant -> compare/
-python lago.py inspect --variant lago --set RACKS --packet 5918
+python3 lago.py prepare --raw <thư mục dữ liệu>             # tạo cache/ (chạy 1 lần)
+python3 lago.py run --variant lago                         # lago | sia | sia_cnnae
+python3 lago.py plot --variant lago                        # vẽ lại biểu đồ -> runs/plots/
+python3 lago.py compare                                    # so sánh các variant -> compare/
+python3 lago.py inspect --variant lago --set RACKS --packet 5918
 ```
 
-## 4. Cấu trúc thư mục
+### 3.2 Chạy tái lập paper baseline (`baselines/coppens2026`)
 
-```
-lago.py                  entry point
-run_all.sh             prepare -> run 3 variant -> plot -> compare
-requirements.txt
-lago_pkg/
-  config.py            hằng số, ENC / PRIOR / Q / LAGO, VARIANTS, apply_variant
-  paths.py             P.out / P.cache, log()
-  cli.py               prepare | run | inspect | plot | compare
-  data/                raw, tdoa, prepare, cache, splits, views
-  models/              prior (3 variant), cir_encoder (CNN-AE), sia_lstm, link
-  training/            prior_windowed (lago), prior_streaming (sia), train_prior, train_link, pipeline
-  fusion/              solver (block 3), fuser (block 3 + 4)
-  evaluation/          metrics, report, plots, compare
-  commands/            run, inspect_packet
-cache/                 sinh ra bởi prepare, dùng chung cho cả 3 variant (kể cả views.npz)
-runs/  runs_sia/  runs_sia_cnnae/    sinh ra bởi run, mỗi variant một thư mục
-compare/               sinh ra bởi compare
-logs/                  log của run_all.sh
+Yêu cầu đã có `cache/` từ bước `prepare`:
+
+```bash
+python3 -m baselines.coppens2026.train --smoke             # kiểm tra nhanh (2 seed, 2 epoch)
+python3 -m baselines.coppens2026.train                     # chạy thật 5 seed x 350 epoch -> exp_runs/baselines/coppens2026/standalone/
 ```
 
-## 5. Kết quả lưu lại (mỗi variant)
+### 3.3 Chạy toàn bộ hoặc từng experiment (`experiments/`)
 
-```
-runs*/results.json                  MAE validation (view S, D, O, J) và RACKS2
-runs*/REPORT.md                     bảng kết quả
-runs*/P1_f{k}.json                  lịch sử từng epoch của prior: train_loss, val_mse (+ train_recon, ae_pretrain_loss)
-runs*/link_f{k}.json                lịch sử từng epoch của link net: train_nll, val_link_mae
-runs*/history_prior.csv, history_link.csv
-runs*/*.pt                          trọng số (prior, link) của từng fold
-runs*/plots/prior_loss_all_folds.png    train loss + validation MSE, các fold chồng lên nhau
-runs*/plots/prior_loss_per_fold.png     mỗi fold một ô
-runs*/plots/ae_loss.png                 loss autoencoder (chỉ sia_cnnae)
-runs*/plots/link_loss.png               loss link network
-runs*/plots/validation_mae.png          MAE validation theo fold và view, prior-only so với toàn pipeline
-runs*/plots/racks2_mae.png              MAE RACKS2 theo model và theo nhóm
-compare/compare_loss.png, compare_mae.png, compare.csv, compare.md
+Yêu cầu đã có `cache/` và `runs/` của variant cần đánh giá:
+
+```bash
+# Kiểm tra nhanh toàn bộ 13 thí nghiệm (2 fold x 2 epoch -> exp_runs/lago_smoke/)
+python3 -m experiments.runner --smoke
+
+# Chạy đầy đủ toàn bộ 13 thí nghiệm (5 fold x 350 epoch -> exp_runs/lago/REPORT.md)
+python3 -m experiments.runner --variant lago
+
+# Chạy một hoặc nhiều thí nghiệm cụ thể (thêm --force để chạy lại nếu đã có file .json)
+python3 -m experiments.runner --exp link_uncertainty fusion_ablation
+python3 -m experiments.runner --exp baseline_comparison --force
 ```
 
-## 6. Kết quả
+Chạy trực tiếp từng file module riêng lẻ (in bảng kết quả ra terminal):
 
-### 6.1 Dữ liệu (từ bước prepare)
-
-| | RACKS | RACKS2 |
+| Lệnh chạy lẻ | Nội dung thực nghiệm | Ghi chú phụ thuộc |
 |---|---|---|
-| Số packet giữ lại (có ground truth trong 50 ms) | 13 076 | 6 888 |
-| Số anchor trung bình mỗi packet | 6.21 | 4.92 |
-| Master anchor | 0x9CD3 | 0x1578 |
-| MAE của TDoA cổ điển (3D) | 1.416 m | 1.660 m |
+| `python3 -m experiments.sanity_and_audit` | Kiểm tra split, leakage, sha256, đối chiếu `runs/` | `cache/`, `runs/` |
+| `python3 -m experiments.link_uncertainty` | Độ tin cậy $\hat{\sigma}$ của LinkNet (Pearson, Spearman, quantile bins, NLL) | `runs/` |
+| `python3 -m experiments.fusion_ablation` | Tác dụng của bias, $\hat{\sigma}$-weighting, chuẩn hóa trọng số và calibration | `runs/` |
+| `python3 -m experiments.prior_weak_direction` | Schur complement, tỷ trọng prior theo hướng yếu, thử dịch $\mu$, $\kappa = 0$ | `runs/` |
+| `python3 -m experiments.online_calibration` | Bám theo offset (`static`/`step`/`drift`) và so với hằng số tĩnh tập train | `runs/` |
+| `python3 -m experiments.augmentation_ablation` | So sánh `NoAug` (1) vs `P0` dropout (9) vs `P1` dropout+offset (17) | Train lại `NoAug`, `P0` |
+| `python3 -m experiments.single_packet_bench` | `Prior-1pkt`, `LAGO-1pkt` ($K=1$) và `LAGO-1pkt + KF` | Train lại prior `window=1` |
+| `python3 -m experiments.component_ladder` | Thang thành phần `P0 → P1 → L1 → L2 → LAGO → LAGO+Aux` | Tự gọi `P0` nếu chưa có |
+| `python3 -m experiments.temporal_evidence` | Phá lịch sử lúc infer (`trunc1..8`, `static`, `foreign`) & train `window=4, 8` | Tự gọi `window=1` nếu chưa có |
+| `python3 -m experiments.chunk_sensitivity` | Độ nhạy cặp `(chunk × chunks_per_step)`: `12x32`, `48x8`, `24x8`, `24x32` | Train lại 4 cấu hình |
+| `python3 -m experiments.seed_stability` | Đo biến thiên theo random seed (`100+f`, `200+f`) cho Prior + LinkNet | Train lại 2 seed phụ |
+| `python3 -m experiments.baseline_comparison` | So `LAGO` với `Coppens2026` (+KF, +Aug9/17, +Blocks 2–4, block bootstrap) | Tự train `coppens2026` nếu thiếu |
+| `python3 -m experiments.spatial_breakdown` | Tách sai số 3D / XY / Z theo vùng (`west`, `middle`, `east`) trên `RACKS2` | Dùng output của ladder/1pkt/c9 |
 
-Tập anchor chung: 15 anchor. RACKS có thêm 2 anchor phụ, RACKS2 có thêm 6.
+Mỗi lệnh trên hỗ trợ thêm cờ `--variant <lago|sia|sia_cnnae>` và `--smoke`.
 
-### 6.2 Lần chạy `--smoke` (2 fold x 2 epoch), chỉ để kiểm tra pipeline
+---
 
-MAE 3D, đơn vị m. J là trung bình của ba góc nhìn S, D, O trên validation RACKS.
+## 4. Kết quả sơ bộ & Biểu đồ
 
-| variant | J | S | D | O | RACKS2 (trung bình các model ± std) | RACKS2 (gộp model) |
-|---|---|---|---|---|---|---|
-| lago | 1.163 | 0.915 | 1.241 | 1.332 | 1.303 ± 0.024 | 1.299 |
-| sia | 1.159 | 0.928 | 1.245 | 1.304 | 1.167 ± 0.030 | 1.165 |
-| sia_cnnae | 1.238 | 1.020 | 1.309 | 1.384 | 1.237 ± 0.079 | 1.236 |
+### 4.1 Dữ liệu đầu vào (từ `lago.py prepare`)
 
-**Không dùng bảng này để so sánh các variant.** Mỗi mô hình mới train 2 epoch (loss còn đang giảm mạnh), chỉ chạy 2 fold, nên chênh lệch giữa ba dòng chỉ là nhiễu của lần train quá ngắn. Điều bảng này xác nhận được: cả ba variant chạy hết pipeline (prepare, train, validation, RACKS2, vẽ đồ thị, so sánh) và hội tụ theo đúng hướng (loss giảm giữa epoch 0 và 1). Ở variant `sia`, hai chế độ inference `stream` và `window` cho validation MSE gần như trùng nhau sau 2 epoch.
-
-Thời gian tham khảo từ log smoke (GPU, rất sơ bộ): khoảng 2 giây mỗi epoch ở `sia` và `sia_cnnae`, dưới 1 giây mỗi epoch ở `lago`. Bước tạo views (210 698 lần giải TDoA) mất khoảng 47 giây và chỉ chạy một lần.
-
-### 6.3 Kết quả đầy đủ (5 fold x 350 epoch)
-
-Chạy ngày 15/11/2026 (`lago` chạy lại ngày 09/12/2026), GPU, 1 lần chạy mỗi variant. MAE 3D, đơn vị m. "std" là độ lệch chuẩn giữa 5 model (mỗi model train trên một fold), không phải giữa các seed.
-
-| variant | J validation | S | D | O | RACKS2 (TB ± std 5 model) | RACKS2 (gộp 5 model) | thời gian |
-|---|---|---|---|---|---|---|---|
-| lago | 0.2445 | 0.1947 | 0.2394 | 0.2995 | 0.2918 ± 0.0049 | 0.2873 | 0.20 h |
-| sia (stream) | **0.2430** | 0.1938 | 0.2389 | 0.2962 | **0.2769 ± 0.0135** | **0.2702** | 0.85 h |
-| sia_cnnae (stream) | 0.2454 | 0.1959 | 0.2444 | 0.2961 | 0.2978 ± 0.0250 | 0.2897 | 0.93 h |
-
-Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `lago`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `lago` trong package này cho 0.292 ± 0.005 và 0.2445, tức tái lập được trong phạm vi sai số.
-
-Validation MSE tốt nhất của prior (đơn vị m², chọn theo epoch tốt nhất):
-
-| variant | fold 0 | fold 1 | fold 2 | fold 3 | fold 4 |
-|---|---|---|---|---|---|
-| lago | 0.0683 | 0.0144 | 0.0349 | 0.0430 | 0.0561 |
-| sia | 0.0584 | 0.0158 | 0.0276 | 0.0715 | 0.0527 |
-| sia_cnnae | 0.0673 | 0.0209 | 0.0386 | 0.0750 | 0.0589 |
-
-Link network giống nhau ở cả ba variant: MAE link trên validation giảm từ 0.095–0.120 m xuống 0.078–0.098 m.
-
-**Nhận xét**
-- Trên validation RACKS, ba variant gần như bằng nhau (J chênh nhau 0.0024 m), nên chưa thể nói variant nào tốt hơn.
-- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.292 của `lago`, chênh 0.015 m). Mức chênh này chỉ cỡ 1–3 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
-- `sia_cnnae` không cải thiện so với `sia` và có std lớn nhất trên RACKS2 (0.025).
-- Chi phí: `sia` và `sia_cnnae` train lâu hơn `lago` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
-- Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
-
-### 6.4 Tham chiếu từ paper
-
-Coppens, Shahid, De Poorter, "UWB TDoA Error Correction Using Transformers: Patching and Positional Encoding Strategies", IEEE Trans. Wireless Commun., vol. 25, 2026 (DOI 10.1109/TWC.2025.3628168). Paper dùng cùng môi trường IIoT lab (15 anchor) và sửa trực tiếp vị trí TDoA từ CIR, mỗi packet một lần, không dùng lịch sử.
-
-**Dữ liệu của paper (Bảng II)**
-
-| | số anchor | số vị trí | MAE TDoA chưa sửa |
-|---|---|---|---|
-| Training | 15 | 15 505 | 1.41 m |
-| Evaluation | 15 | 7 123 | 1.48 m |
-
-Dữ liệu của mình: RACKS 13 076 packet (TDoA 1.416 m), RACKS2 6 888 packet (TDoA 1.660 m).
-
-**Kết quả trên tập evaluation (Bảng V và phần VI), đơn vị m, sai số 3D**
-
-| cấu hình | MAE | CEP50 | CEP75 | CEP90 | CEP95 | CEP99 |
-|---|---|---|---|---|---|---|
-| TDoA chưa sửa | 1.48 | 0.59 | 1.72 | 4.43 | 5.37 | 9.22 |
-| Cấu hình 1: multi-CIR, fixed, d_model 8, L_patch 75 | | 0.23 | 0.66 | 1.36 | 2.03 | 3.68 |
-| Cấu hình 7: multi-CIR, fixed, d_model 16, L_patch 6 | | 0.22 | 0.53 | 1.04 | 1.47 | 2.73 |
-| Cấu hình 8: per-CIR, time-based, d_model 64, L_patch 150, spatial | | 0.20 | 0.51 | 1.01 | 1.42 | 2.60 |
-| **Cấu hình 9: per-CIR, fixed, d_model 64, L_patch 150, spatial** | **0.39** | 0.19 | 0.52 | 1.07 | 1.34 | 2.35 |
-
-Bảng V chỉ cho CEP; MAE được nêu trong chữ: cấu hình tốt nhất 0.39 m (giảm 73.6% so với TDoA), multi-CIR fixed tốt nhất 0.42 m, multi-CIR time-based tốt nhất 0.53 m, per-CIR time-based spatial có MAE thấp nhất 0.41 m. Paper quét 252 cấu hình; paper không nói rõ cấu hình tốt nhất được chọn trên tập nào.
-
-Thiết lập huấn luyện của paper: encoder 4 layer (mục VI; mục IV.E lại viết 6), 8 head, FFN 256, dropout 0.15, Adam, batch 64, MSE, warm-up 5% rồi giảm tuyến tính từ 0.001, tối đa 350 epoch, early stopping theo validation loss. Cấu hình 9 chạy 12.72 ms mỗi lần suy luận, 1.1 MB, trên GTX 1080 Ti.
-
-**So sánh với các phương pháp khác trên tập con (Bảng VII)**: tập con bỏ vùng x khoảng −21 đến −15 m như trong [9], nên TDoA chỉ còn MAE 0.45 m.
-
-| phương pháp | MAE | CEP75 | CEP90 | CEP95 |
+| Tập dữ liệu | Số packet (GT trong 50 ms) | Số anchor TB / packet | Master anchor | MAE TDoA cổ điển (3D) |
 |---|---|---|---|---|
-| TDoA truyền thống | 0.45 | 0.46 | 1.04 | 1.47 |
-| Sửa DDoA bằng CNN [12] | 0.47 | 0.56 | | 1.22 |
-| DEC + k-means [9] | 0.33 | 0.34 | 0.55 | 0.74 |
-| Paper, per-CIR fixed | 0.19 | 0.20 | 0.33 | 0.55 |
+| `RACKS` (train + val) | 13 076 | 6.21 | `0x9CD3` | 1.416 m |
+| `RACKS2` (test) | 6 888 | 4.92 | `0x1578` | 1.660 m |
 
-**Zone chưa thấy khi train (Hình 13, sai số trung vị)**: Zone 1 (thoáng) 0.196 → 0.145 m; Zone 2 (đầu dãy kệ) 0.567 → 0.290 m; Zone 3 (cuối dãy kệ, NLOS nặng) 2.301 → 1.317 m (TDoA → sau khi sửa).
+Tập anchor chung: 15 anchor. `RACKS` có thêm 2 anchor phụ; `RACKS2` có thêm 6 anchor phụ.
 
-**Đặt cạnh kết quả của package này (RACKS2, MAE 3D)**
+### 4.2 So sánh 3 biến thể (`lago`, `sia`, `sia_cnnae`)
 
-| | MAE | giảm so với TDoA |
-|---|---|---|
-| TDoA trên RACKS2 của mình | 1.660 | |
-| lago | 0.292 | 82.4% |
-| sia | 0.277 | 83.3% |
-| sia_cnnae | 0.298 | 82.1% |
-| Paper, cấu hình 9 (TDoA 1.48) | 0.39 | 73.6% |
+Kết quả trên `RACKS` validation (5 fold thời gian liên tục, MAE 3D, m; `J` là trung bình 3 góc nhìn `S`, `D`, `O`) và `RACKS2` (test):
 
-Đây không phải so sánh cùng điều kiện, chỉ nên coi là mốc tham khảo:
-- Package này dùng thêm ngữ cảnh thời gian (prior nhìn 16 packet hoặc cả luồng, solver cửa sổ 32 packet) và tự hiệu chuẩn offset; paper sửa từng packet riêng lẻ.
-- Cách chọn packet khác: TDoA gốc trên tập test là 1.660 m ở đây so với 1.48 m ở paper (6 888 so với 7 123 vị trí). Nguyên nhân chưa được kiểm tra.
-- Cách tách dữ liệu khác: paper train trên các quỹ đạo training và đánh giá trên một quỹ đạo riêng (cùng tập evaluation); package này train 5 model theo 5 fold thời gian của RACKS rồi test trên RACKS2. Phần zone chưa thấy của paper chưa được chạy ở đây.
+| Variant | `J` validation | `S` | `D` | `O` | RACKS2 (TB ± std 5 model) | RACKS2 (gộp 5 model) |
+|---|---|---|---|---|---|---|
+| `lago` | 0.2445 | 0.1947 | 0.2394 | 0.2995 | 0.2918 ± 0.0049 | 0.2873 |
+| `sia` (`stream`) | **0.2430** | 0.1938 | 0.2389 | 0.2962 | **0.2769 ± 0.0135** | **0.2702** |
+| `sia_cnnae` (`stream`) | 0.2454 | 0.1959 | 0.2444 | 0.2961 | 0.2978 ± 0.0250 | 0.2897 |
 
+![So sánh MAE validation và RACKS2 giữa các variant](compare/compare_mae.png)
+![So sánh đường cong loss của prior giữa các variant](compare/compare_loss.png)
+
+*(Ghi chú: Hai biểu đồ trong `compare/` được sinh trước khi đổi nhãn `g3` → `lago` trong tiêu đề cột.)*
+
+### 4.3 Biểu đồ chi tiết của variant `lago` (`runs/plots/`)
+
+![Validation MAE theo fold và view của LAGO](runs/plots/validation_mae.png)
+![RACKS2 MAE theo model và theo nhóm của LAGO](runs/plots/racks2_mae.png)
+![Training loss và validation MSE của PriorNet qua 5 fold](runs/plots/prior_loss_all_folds.png)
+![Training NLL và validation MAE của LinkNet qua 5 fold](runs/plots/link_loss.png)
+
+### 4.4 Kết quả bộ thí nghiệm `experiments/` cho `lago` (5 fold × 350 epoch)
+
+Trích từ [exp_runs/lago/REPORT.md](file:///home/mpeclab/Downloads/LAGO-TDOA/exp_runs/lago/REPORT.md) (chạy hoàn tất trên RTX 5070 Ti trong 3.43 giờ, không lỗi):
+
+- **Tính tái lập & ổn định theo seed (`sanity_and_audit`, `seed_stability`):**
+  - Tái lập kết quả `runs/` chính thức sai khác `J` = `3.6e-09`, `RACKS2` = `1.0e-06 m`.
+  - Độ lệch chuẩn theo seed (`0`, `100`, `200`) của `J` là `0.0113 m` (prior) và `0.0083 m` (LAGO); MAE `RACKS2` đạt `0.292 m` ở cả 3 seed.
+
+- **Thang thành phần (`component_ladder`, MAE 3D, m):**
+
+| Bậc | `(K, κ)` | `J` validation | `RACKS2` (TB ± SD) | `RACKS2` Ensemble | CEP90 |
+|---|---|---|---|---|---|
+| `P0` (Prior-Dropout) | – | 0.357 | 0.398 ± 0.020 | 0.372 | 0.807 |
+| `P1` (Prior-Aug) | – | 0.337 | 0.370 ± 0.023 | 0.336 | 0.751 |
+| `L1` (+WindowSolver) | `32, 1` | 0.285 | 0.314 ± 0.013 | 0.306 | 0.599 |
+| `L2` (+LinkNet) | `32, 0.3` | 0.252 | 0.328 ± 0.014 | 0.321 | 0.614 |
+| `LAGO` (Blocks 1–4) | `32, 0.1` | **0.245** | **0.292 ± 0.005** | **0.287** | **0.544** |
+| `LAGO+Aux` (thêm 6 anchor phụ trên RACKS2) | `32, 0.1` | – | 0.211 ± 0.009 | 0.209 | 0.384 |
+
+- **Augmentation & bằng chứng thời gian (`augmentation_ablation`, `single_packet_bench`, `temporal_evidence`):**
+  - Prior `J`: `NoAug` `1.110` → `P0` `0.357` → `P1` `0.337` (`P0 - NoAug = -0.7531 ± 0.2618`, tốt hơn 5/5 fold).
+  - Rút ngắn cửa sổ lúc train lại: `window=1` (`0.447`) → `4` (`0.386`) → `8` (`0.347`) → `16` (`0.337`); mọi mức ngắn hơn đều kém hơn `16` trên 5/5 fold.
+  - Làm mượt 1 gói: `Prior-1pkt` (`J 0.447`) → `LAGO-1pkt` (`0.378`) → `LAGO-1pkt + KF` (`0.278`, `RACKS2 0.319 m`).
+
+- **Vai trò các khối 2–4 (`link_uncertainty`, `fusion_ablation`, `prior_weak_direction`, `online_calibration`):**
+  - `LinkNet`: Spearman(`|resid|`, $\hat{\sigma}$) đạt `0.336` (validation) và `0.276` (`RACKS2` với hằng số Block 4); độ phủ $\pm 1\hat{\sigma}$ / $\pm 2\hat{\sigma}$ trên validation là `0.735` / `0.944`.
+  - `fusion_ablation`: dùng cả `bias` và `weight` cùng `calibration` (`J 0.245`) tốt hơn nhất quán 5/5 fold so với bỏ một trong hai hoặc bỏ cả hai (`0.338`).
+  - `prior_weak_direction`: ở nhóm 3 anchor trên validation `S`, tỷ trọng prior theo hướng yếu đạt `0.726`; đặt $\kappa = 0$ làm `J` xấu đi `+0.3185 ± 0.2180` (5/5 fold).
+  - `online_calibration`: trên `RACKS2`, Block 4 (`0.292 m`) vượt trội việc trừ hằng số tĩnh ước lượng từ tập train (`0.393 m`).
+
+- **So sánh với Coppens et al. (IEEE TWC 2026, Config 9) (`baseline_comparison`):**
+
+| Phương pháp | `J` validation | `RACKS2` (TB ± SD) | `RACKS2` Ensemble | Ghi chú |
+|---|---|---|---|---|
+| TDoA cổ điển | 1.840 | 1.660 | 1.660 | Baseline hình học |
+| TDoA + Kalman filter | 1.258 | 1.150 | 1.150 | `q=1e-4, r=1.2` |
+| Coppens2026 standalone (5 seed, block 30 s) | – | 0.523 ± 0.021 | 0.479 | Paper công bố `0.39 m` |
+| Config 9 (5 fold) | 0.559 | 0.523 ± 0.025 | 0.464 | Cùng split với LAGO |
+| Config 9 + Kalman filter | 0.415 | 0.363 ± 0.024 | 0.325 | `LAGO - Config 9+KF = -0.1703` (5/5 fold) |
+| Config 9 + Aug17 (`C9-Aug17`) | 0.427 | 0.423 ± 0.031 | 0.378 | Thêm augmentation như P1 |
+| `C9-Aug17` + Blocks 2–4 (`K=32, κ=0.1`) | 0.265 | 0.287 ± 0.013 | 0.280 | Ghép với LinkNet + Solver + Calib của LAGO |
+| **LAGO** (Blocks 1–4) | **0.245** | **0.292 ± 0.005** | **0.287** | Kiến trúc đề xuất |

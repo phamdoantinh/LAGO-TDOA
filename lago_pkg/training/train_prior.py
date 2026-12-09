@@ -40,17 +40,18 @@ def pretrain_ae(model, ds, tr, dev):
     return losses
 
 
-def train_prior(fold, pool, ds, r2, tr, va, te, anchors, scale, dev, epochs, views):
+def train_prior(fold, pool, ds, r2, tr, va, te, anchors, scale, dev, epochs, views, seed=None):
     path = P.out / f"P1_f{fold}"
     if path.with_suffix(".json").exists():
         log(f"skip prior fold {fold} (done)")
         return json.loads(path.with_suffix(".json").read_text())
+    seed = fold if seed is None else seed
     pipe = impl()
     sia = V["prior_kind"] == "sia"
     ae_pre = V["cir_encoder"] == "cnn_ae"
     ae_joint = ae_pre and ENC["ae_weight"] > 0
-    torch.manual_seed(fold)
-    rng = np.random.default_rng(fold)
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
     dt0 = 0.1
     if sia:
         dt0 = float(np.median(np.diff(tr.t)[np.diff(tr.seg) == 0]))
@@ -113,7 +114,7 @@ def train_prior(fold, pool, ds, r2, tr, va, te, anchors, scale, dev, epochs, vie
         out["r2_pred"] = (r2["tdoa_np"][te.gidx] + pipe.predict_view(model, r2, te, 0, dev)).astype(np.float32)
     np.savez_compressed(path.with_suffix(".npz"), **out)
     torch.save(best_state, path.with_suffix(".pt"))
-    res = {"fold": fold, "seed": fold, "variant": V["name"], "train_variants": pool, "n_train": int(len(tr.gidx)), "n_val": int(len(va.gidx)),
+    res = {"fold": fold, "seed": seed, "variant": V["name"], "train_variants": pool, "n_train": int(len(tr.gidx)), "n_val": int(len(va.gidx)),
            "best_epoch": best_epoch, "best_val_mse": best, "infer": PRIOR["infer"] if sia else None, "seconds": time.time() - start,
            "params": int(sum(p.numel() for p in model.parameters())), "history": history, "ae_pretrain_loss": ae_pretrain}
     path.with_suffix(".json").write_text(json.dumps(res), encoding="utf-8")

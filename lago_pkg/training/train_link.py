@@ -12,13 +12,14 @@ from ..models.link import LinkNet, predict_links
 from ..paths import P, log
 
 
-def train_link(fold, L, Lg, L2g, racks, tr_idx, va_idx, c, dev, epochs):
+def train_link(fold, L, Lg, L2g, racks, tr_idx, va_idx, c, dev, epochs, seed=None):
     path = P.out / f"link_f{fold}"
     if path.with_suffix(".json").exists():
         with np.load(path.with_suffix(".npz")) as f:
             return {k: f[k] for k in f.files}, json.loads(path.with_suffix(".json").read_text())
     assert np.intersect1d(tr_idx, va_idx).size == 0
-    torch.manual_seed(1000 + fold)
+    seed = (1000 + fold) if seed is None else seed
+    torch.manual_seed(seed)
     start = time.time()
     av, gt = L["avail"][:, :c], racks["gt"].astype(np.float64)
     e = np.where(av, L["rho"][:, :c] - np.linalg.norm(gt[:, None] - L["apos"][None, :c], axis=2), np.nan)  # = c_k + eps
@@ -62,7 +63,7 @@ def train_link(fold, L, Lg, L2g, racks, tr_idx, va_idx, c, dev, epochs):
     bh, sg = predict_links(net, Lg, va_idx)
     bh2, sg2 = predict_links(net, L2g, np.arange(L2g["avail"].shape[0]))
     bv = bh[:, :c][vm]
-    info = {"fold": fold, "n_links_train": int(len(pk)), "seconds": time.time() - start, "label_constant_m": o_tr.tolist(),
+    info = {"fold": fold, "seed": seed, "n_links_train": int(len(pk)), "seconds": time.time() - start, "label_constant_m": o_tr.tolist(),
             "val_link_mae_raw": float(np.abs(yv).mean()), "val_link_mae_corrected": float(np.abs(yv - bv).mean()),
             "val_sigma_median": float(np.median(sg[:, :c][vm])), "val_corr_abs_resid_sigma": float(np.corrcoef(np.abs(yv - bv), sg[:, :c][vm])[0, 1]),
             "history": history}
