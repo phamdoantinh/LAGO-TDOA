@@ -1,13 +1,41 @@
 # Dữ liệu và cache
 /data/
 /cache/
+.cache/
 
 # Kết quả chạy và log
 /runs*/
 /logs/
 *.log
+uwb_log_*.csv
+fusion_log.csv
 
 # Python cache & môi trường ảo
 __pycache__/
 *.py[cod]
+*$py.class
 .venv/
+venv/
+
+# STM32CubeIDE / C/C++ build artifacts
+Debug/
+Release/
+*.o
+*.d
+*.su
+*.cyclo
+*.elf
+*.list
+*.map
+*.bin
+*.hex
+
+# ESP-IDF
+build/
+sdkconfig.old
+
+# IDE / Editor / CubeMX local files
+.vscode/
+.settings/
+.mxproject
+*.launch

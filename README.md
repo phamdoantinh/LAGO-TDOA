@@ -1,4 +1,4 @@
-# G3 family: g3 / sia / sia_cnnae
+# LAGO family: lago / sia / sia_cnnae
 
 Định vị UWB TDoA trong nhà trên bộ dữ liệu RACKS (train + validation) và RACKS2 (test).
 Ba biến thể khác nhau ở **block 1 (prior network)**, dùng chung một pipeline; block 2-4, dữ liệu, fold và validation view giống hệt nhau.
@@ -19,7 +19,7 @@ Ground truth chỉ dùng làm nhãn train và để chấm điểm, không bao g
 
 | variant | mã hóa CIR | encoder layers | temporal | train prior | inference | thư mục ra |
 |---|---|---|---|---|---|---|
-| `g3` | Linear 150→64 | 4 | transformer, cửa sổ 16 packet | chunk 24 | cửa sổ 16 | `runs/` |
+| `lago` | Linear 150→64 | 4 | transformer, cửa sổ 16 packet | chunk 24 | cửa sổ 16 | `runs/` |
 | `sia` | Linear 150→64 | 4 | SIA-LSTM (state suy giảm theo khoảng cách thời gian) | chunk 24 + burn-in, truncated BPTT | `--infer stream` (mặc định) hoặc `window` | `runs_sia/` |
 | `sia_cnnae` | CNN autoencoder (pretrain + recon loss) | 1 | SIA-LSTM | như `sia` | như `sia` | `runs_sia_cnnae/` |
 
@@ -32,35 +32,35 @@ pip install -r requirements.txt
 ```
 
 `<thư mục dữ liệu>` là thư mục chứa `RACKS/` và `RACKS2/` (mỗi thư mục có `processed_full.csv`, `gt.csv`; `RACKS/` có thêm `AnchorsIIoT-28march23.csv`).
-Đường dẫn dữ liệu phải là tham số đầu tiên, các cờ đứng sau. Script không nhận `--raw`; `--raw` chỉ dùng với `python g3.py prepare`.
+Đường dẫn dữ liệu phải là tham số đầu tiên, các cờ đứng sau. Script không nhận `--raw`; `--raw` chỉ dùng với `python lago.py prepare`.
 
 `run_all.sh` chạy lần lượt: prepare một lần (bỏ qua nếu `cache/` đã có) → chạy từng variant → vẽ đồ thị → so sánh. Fold đã xong sẽ được bỏ qua khi chạy lại.
 
-Tùy chọn: `VARIANTS="g3 sia" ./run_all.sh ...`, `... --epochs 60 --tag short`, `... --folds 0,1`, `FORCE_PREPARE=1 ./run_all.sh ...`.
+Tùy chọn: `VARIANTS="lago sia" ./run_all.sh ...`, `... --epochs 60 --tag short`, `... --folds 0,1`, `FORCE_PREPARE=1 ./run_all.sh ...`.
 
 Từng lệnh riêng:
 
 ```bash
-python g3.py prepare --raw <thư mục dữ liệu>
-python g3.py run --variant sia --infer stream      # g3 | sia | sia_cnnae
-python g3.py plot --variant sia                    # vẽ lại đồ thị từ JSON
-python g3.py compare                               # so sánh các variant -> compare/
-python g3.py inspect --variant g3 --set RACKS --packet 5918
+python lago.py prepare --raw <thư mục dữ liệu>
+python lago.py run --variant sia --infer stream      # lago | sia | sia_cnnae
+python lago.py plot --variant sia                    # vẽ lại đồ thị từ JSON
+python lago.py compare                               # so sánh các variant -> compare/
+python lago.py inspect --variant lago --set RACKS --packet 5918
 ```
 
 ## 4. Cấu trúc thư mục
 
 ```
-g3.py                  entry point
+lago.py                  entry point
 run_all.sh             prepare -> run 3 variant -> plot -> compare
 requirements.txt
-g3_pkg/
-  config.py            hằng số, ENC / PRIOR / Q / G3, VARIANTS, apply_variant
+lago_pkg/
+  config.py            hằng số, ENC / PRIOR / Q / LAGO, VARIANTS, apply_variant
   paths.py             P.out / P.cache, log()
   cli.py               prepare | run | inspect | plot | compare
   data/                raw, tdoa, prepare, cache, splits, views
   models/              prior (3 variant), cir_encoder (CNN-AE), sia_lstm, link
-  training/            prior_windowed (g3), prior_streaming (sia), train_prior, train_link, pipeline
+  training/            prior_windowed (lago), prior_streaming (sia), train_prior, train_link, pipeline
   fusion/              solver (block 3), fuser (block 3 + 4)
   evaluation/          metrics, report, plots, compare
   commands/            run, inspect_packet
@@ -107,13 +107,13 @@ MAE 3D, đơn vị m. J là trung bình của ba góc nhìn S, D, O trên valida
 
 | variant | J | S | D | O | RACKS2 (trung bình các model ± std) | RACKS2 (gộp model) |
 |---|---|---|---|---|---|---|
-| g3 | 1.163 | 0.915 | 1.241 | 1.332 | 1.303 ± 0.024 | 1.299 |
+| lago | 1.163 | 0.915 | 1.241 | 1.332 | 1.303 ± 0.024 | 1.299 |
 | sia | 1.159 | 0.928 | 1.245 | 1.304 | 1.167 ± 0.030 | 1.165 |
 | sia_cnnae | 1.238 | 1.020 | 1.309 | 1.384 | 1.237 ± 0.079 | 1.236 |
 
 **Không dùng bảng này để so sánh các variant.** Mỗi mô hình mới train 2 epoch (loss còn đang giảm mạnh), chỉ chạy 2 fold, nên chênh lệch giữa ba dòng chỉ là nhiễu của lần train quá ngắn. Điều bảng này xác nhận được: cả ba variant chạy hết pipeline (prepare, train, validation, RACKS2, vẽ đồ thị, so sánh) và hội tụ theo đúng hướng (loss giảm giữa epoch 0 và 1). Ở variant `sia`, hai chế độ inference `stream` và `window` cho validation MSE gần như trùng nhau sau 2 epoch.
 
-Thời gian tham khảo từ log smoke (GPU, rất sơ bộ): khoảng 2 giây mỗi epoch ở `sia` và `sia_cnnae`, dưới 1 giây mỗi epoch ở `g3`. Bước tạo views (210 698 lần giải TDoA) mất khoảng 47 giây và chỉ chạy một lần.
+Thời gian tham khảo từ log smoke (GPU, rất sơ bộ): khoảng 2 giây mỗi epoch ở `sia` và `sia_cnnae`, dưới 1 giây mỗi epoch ở `lago`. Bước tạo views (210 698 lần giải TDoA) mất khoảng 47 giây và chỉ chạy một lần.
 
 ### 6.3 Kết quả đầy đủ (5 fold x 350 epoch)
 
@@ -121,17 +121,17 @@ Chạy ngày 15/11/2026, GPU, 1 lần chạy mỗi variant. MAE 3D, đơn vị m
 
 | variant | J validation | S | D | O | RACKS2 (TB ± std 5 model) | RACKS2 (gộp 5 model) | thời gian |
 |---|---|---|---|---|---|---|---|
-| g3 | 0.2445 | 0.1945 | 0.2399 | 0.2992 | 0.2939 ± 0.0075 | 0.2894 | 0.17 h |
+| lago | 0.2445 | 0.1945 | 0.2399 | 0.2992 | 0.2939 ± 0.0075 | 0.2894 | 0.17 h |
 | sia (stream) | **0.2430** | 0.1938 | 0.2389 | 0.2962 | **0.2769 ± 0.0135** | **0.2702** | 0.85 h |
 | sia_cnnae (stream) | 0.2454 | 0.1959 | 0.2444 | 0.2961 | 0.2978 ± 0.0250 | 0.2897 | 0.93 h |
 
-Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `g3`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `g3` trong package này cho 0.294 ± 0.008 và 0.2445, tức tái lập được trong phạm vi sai số.
+Tham chiếu từ nghiên cứu PA1 (11/11/2026) cho `lago`: RACKS2 0.289 ± 0.008 m, validation J 0.243 m. Bản `lago` trong package này cho 0.294 ± 0.008 và 0.2445, tức tái lập được trong phạm vi sai số.
 
 Validation MSE tốt nhất của prior (đơn vị m², chọn theo epoch tốt nhất):
 
 | variant | fold 0 | fold 1 | fold 2 | fold 3 | fold 4 |
 |---|---|---|---|---|---|
-| g3 | 0.0683 | 0.0144 | 0.0349 | 0.0430 | 0.0561 |
+| lago | 0.0683 | 0.0144 | 0.0349 | 0.0430 | 0.0561 |
 | sia | 0.0584 | 0.0158 | 0.0276 | 0.0715 | 0.0527 |
 | sia_cnnae | 0.0673 | 0.0209 | 0.0386 | 0.0750 | 0.0589 |
 
@@ -139,9 +139,9 @@ Link network giống nhau ở cả ba variant: MAE link trên validation giảm 
 
 **Nhận xét**
 - Trên validation RACKS, ba variant gần như bằng nhau (J chênh nhau 0.0024 m), nên chưa thể nói variant nào tốt hơn.
-- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.294 của `g3`, chênh 0.017 m). Mức chênh này chỉ cỡ 1–2 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
+- Trên RACKS2, `sia` tốt nhất (0.277 so với 0.294 của `lago`, chênh 0.017 m). Mức chênh này chỉ cỡ 1–2 lần std giữa các model và mới có một lần chạy mỗi variant, nên đây là gợi ý, chưa phải kết luận. Muốn khẳng định cần thêm seed.
 - `sia_cnnae` không cải thiện so với `sia` và có std lớn nhất trên RACKS2 (0.025).
-- Chi phí: `sia` và `sia_cnnae` train lâu hơn `g3` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
+- Chi phí: `sia` và `sia_cnnae` train lâu hơn `lago` khoảng 5 lần (vòng LSTM chạy tuần tự theo packet).
 - Ở `sia`, validation MSE của chế độ `stream` dao động mạnh giữa các epoch (fold 0 và fold 3), và ở fold 3 `window` thấp hơn `stream` rõ rệt về cuối (0.053 so với 0.100 ở epoch cuối). Có thể thử `--infer window`.
 
 ### 6.4 Tham chiếu từ paper
@@ -187,7 +187,7 @@ Thiết lập huấn luyện của paper: encoder 4 layer (mục VI; mục IV.E 
 | | MAE | giảm so với TDoA |
 |---|---|---|
 | TDoA trên RACKS2 của mình | 1.660 | |
-| g3 | 0.294 | 82.3% |
+| lago | 0.294 | 82.3% |
 | sia | 0.277 | 83.3% |
 | sia_cnnae | 0.298 | 82.1% |
 | Paper, cấu hình 9 (TDoA 1.48) | 0.39 | 73.6% |

@@ -1,6 +1,0 @@
-../Core/Src/uwb_uart.c:20:17:used	1
-../Core/Src/uwb_uart.c:22:13:push	3
-../Core/Src/uwb_uart.c:32:6:uart_service	7
-../Core/Src/uwb_uart.c:46:6:HAL_UART_TxCpltCallback	2
-../Core/Src/uwb_uart.c:54:5:uart_write	2
-../Core/Src/uwb_uart.c:62:5:uart_send_frame	5

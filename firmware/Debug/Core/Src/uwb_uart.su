@@ -1,6 +1,0 @@
-../Core/Src/uwb_uart.c:20:17:used	4	static
-../Core/Src/uwb_uart.c:22:13:push	24	static
-../Core/Src/uwb_uart.c:32:6:uart_service	16	static
-../Core/Src/uwb_uart.c:46:6:HAL_UART_TxCpltCallback	16	static
-../Core/Src/uwb_uart.c:54:5:uart_write	24	static
-../Core/Src/uwb_uart.c:62:5:uart_send_frame	72	static
